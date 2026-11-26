@@ -105,7 +105,7 @@ ${cf ? `<conditionalFormatting sqref="B2:${last}${rows + 1}">${colors.map((c, i)
     const val = k => LET(Math.min(grid[k], nc - 1));
     const sheets = [[knit ? '대바늘 도안' : '방안뜨기 도안', gridSheet(val, k => sData[Math.min(grid[k], nc - 1)], true)]];
     const hasSym = knit && sym && sym.some(v => v > 0);
-    if (hasSym) sheets.push(['기호 도안', gridSheet(k => sym[k] ? (symNames[sym[k]] || '') : '', k => sSym[Math.min(grid[k], nc - 1)], false)]);
+    if (hasSym) sheets.push(['기호 도안', gridSheet(k => sym[k] === 255 ? '〃' : sym[k] ? (symNames[sym[k]] || '') : '', k => sSym[Math.min(grid[k], nc - 1)], false)]);
 
     // 도안 정보 + 색, 기호 범례
     const infoRows = [];
@@ -117,10 +117,12 @@ ${cf ? `<conditionalFormatting sqref="B2:${last}${rows + 1}">${colors.map((c, i)
     info.forEach(([k, v]) => kv(k, v));
     if (knit) {
       r++; kv('색 범례', '칸 값 = 색 글자');
-      palette.forEach((p, i) => kv(LET(i), (p.name ? p.name + ' ' : '') + p.hex.toUpperCase(), i));
+      const cc = new Array(palette.length).fill(0); for (const v of grid) if (v < cc.length) cc[v]++;
+      palette.forEach((p, i) => kv(LET(i), (p.name ? p.name + ' ' : '') + p.hex.toUpperCase() + ', ' + cc[i] + '코', i));
       if (hasSym) {
         r++; kv('기호 범례', "'기호 도안' 시트에 칸마다 기호 이름이 들어 있습니다");
-        [...new Set(sym)].filter(v => v > 0).sort((a, b) => a - b).forEach(v => kv(symNames[v], '일본식 기호'));
+        const sc = new Map(); for (const v of sym) if (v > 0 && v < 255) sc.set(v, (sc.get(v) || 0) + 1);
+        [...sc.keys()].sort((a, b) => a - b).forEach(v => { const multi = /교차/.test(symNames[v]); kv(symNames[v], (multi ? sc.get(v) + '곳, 첫 칸에 이름, 이어지는 칸은 〃' : sc.get(v) + '코')); });
       }
     }
     const infoSheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>

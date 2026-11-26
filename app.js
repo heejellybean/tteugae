@@ -3,8 +3,10 @@
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const store = TStore.makeStore();
 const LET = FiletXlsx.LET;
-const SYM = ['', '겉뜨기', '안뜨기', '바늘비우기', '오른코 겹쳐 2코 모아뜨기', '왼코 겹쳐 2코 모아뜨기', '중심 3코 모아뜨기'];
-const SYM_SHORT = ['지우기', '겉뜨기', '안뜨기', '바늘비우기', '오른코 2코 모아', '왼코 2코 모아', '중심 3코 모아'];
+const SYM = ['', '겉뜨기', '안뜨기', '바늘비우기', '오른코 겹쳐 2코 모아뜨기', '왼코 겹쳐 2코 모아뜨기', '중심 3코 모아뜨기', '오른코 교차 1×1', '왼코 교차 1×1', '오른코 교차 2×2', '왼코 교차 2×2', '오른코 교차 3×3', '왼코 교차 3×3'];
+const SYM_SHORT = ['지우기', '겉뜨기', '안뜨기', '바늘비우기', '오른코 2코 모아', '왼코 2코 모아', '중심 3코 모아', '오른코 교차 1×1 (2코)', '왼코 교차 1×1 (2코)', '오른코 교차 2×2 (4코)', '왼코 교차 2×2 (4코)', '오른코 교차 3×3 (6코)', '왼코 교차 3×3 (6코)'];
+const SYM_W = [1, 1, 1, 1, 1, 1, 1, 2, 2, 4, 4, 6, 6]; // 기호가 차지하는 코 수
+const CONT = 255; // 여러 칸 기호의 이어지는 칸
 const DEF_PAL = FiletImport.DEFAULT_COLORS;
 const KEY = 'tteugae-work';
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -20,7 +22,7 @@ const st = {
   work: null, src: null, srcCanvas: null, raw: null, res: null, grid: null, sym: null, pad: { t: 0, b: 0, l: 0, r: 0 },
   edits: new Map(), symE: new Map(), undo: [], key: null, stash: new Map(), setHist: [], lastSet: null,
   editing: false, overlay: false, tool: 'paint', layer: 'color', color: 1, symSel: 3, penDown: false, penSeen: false,
-  fmode: 'line', user: null, syncStatus: 'off', gauges: [], gaugesAt: 0, prefs: {}, filter: 'all', pending: null, imp: null,
+  fmode: 'line', kmode: false, krow: 1, tapStart: null, user: null, syncStatus: 'off', gauges: [], gaugesAt: 0, prefs: {}, filter: 'all', pending: null, imp: null,
 };
 
 // ---------- 공용 UI ----------
@@ -43,6 +45,7 @@ const ICON = {
   grid: '<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M4 10h16M4 15h16M10 4v16M15 4v16"/>',
   file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  play: '<path d="M4 6h10M4 12h7M4 18h10"/><path d="M15 9l5 3-5 3z"/>',
 };
 const svg = k => `<svg viewBox="0 0 24 24">${ICON[k]}</svg>`;
 const relTime = t => { const d = (Date.now() - t) / 1000; if (d < 60) return '방금'; if (d < 3600) return Math.floor(d / 60) + '분 전'; if (d < 86400) return Math.floor(d / 3600) + '시간 전'; if (d < 172800) return '어제'; if (d < 604800) return Math.floor(d / 86400) + '일 전'; const x = new Date(t); return (x.getMonth() + 1) + '월 ' + x.getDate() + '일'; };
@@ -61,19 +64,39 @@ function drawSym(ctx, v, x, y, s, col) {
   else if (v === 6) { ctx.moveTo(x + m, y + s - m); ctx.lineTo(cx, y + m); ctx.lineTo(x + s - m, y + s - m); ctx.moveTo(cx, y + m); ctx.lineTo(cx, y + s - m); }
   ctx.stroke();
 }
+// 교차뜨기(꽈배기): w코에 걸쳐 두 묶음이 엇갈림. 오른코 교차는 오른쪽 묶음이 위
+// 꽈배기: col 색 선. halo가 있으면 그 색 테두리를 먼저 깔아 밝은 칸과 어두운 칸 어디서나 보이게
+function drawCable(ctx, v, x, y, cw, ch, col, halo) {
+  const w = SYM_W[v], k = w / 2, rightOver = v % 2 === 1, lw = Math.max(1, Math.min(cw, ch) * 0.09);
+  const top = y + ch * 0.14, bot = y + ch * 0.86;
+  const strand = (xb, xt, gap) => {
+    if (!gap) { ctx.beginPath(); ctx.moveTo(xb, bot); ctx.lineTo(xt, top); ctx.stroke(); return; }
+    const at = t => [xb + (xt - xb) * t, bot + (top - bot) * t];
+    ctx.beginPath(); ctx.moveTo(...at(0)); ctx.lineTo(...at(0.36)); ctx.moveTo(...at(0.64)); ctx.lineTo(...at(1)); ctx.stroke();
+  };
+  const lines = () => {
+    for (let i = 0; i < k; i++) strand(x + (i + 0.5) * cw, x + (k + i + 0.5) * cw, rightOver); // 왼쪽 묶음 (오른쪽 위로)
+    for (let i = 0; i < k; i++) strand(x + (k + i + 0.5) * cw, x + (i + 0.5) * cw, !rightOver); // 오른쪽 묶음 (왼쪽 위로)
+  };
+  ctx.lineCap = 'round';
+  if (halo) { ctx.strokeStyle = halo; ctx.lineWidth = lw * 2.6; lines(); }
+  ctx.strokeStyle = col; ctx.lineWidth = lw; lines();
+  ctx.globalAlpha = 0.55; ctx.lineWidth = Math.max(1, Math.min(cw, ch) * 0.05); ctx.strokeRect(x + 1.5, y + 1.5, w * cw - 3, ch - 3); ctx.globalAlpha = 1;
+}
 function symIcon(v, size = 28) {
   const c = document.createElement('canvas'); c.width = c.height = size * 2; const ctx = c.getContext('2d'); ctx.scale(2, 2);
   if (v === 0) { ctx.strokeStyle = '#9aa1a8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(6, 6); ctx.lineTo(size - 6, size - 6); ctx.moveTo(size - 6, 6); ctx.lineTo(6, size - 6); ctx.stroke(); }
+  else if (SYM_W[v] > 1) drawCable(ctx, v, 0, 4, size / SYM_W[v], size - 8, '#1d2125');
   else drawSym(ctx, v, 0, 0, size, '#1d2125');
   return c.toDataURL();
 }
-const SYM_ICONS = SYM.map((_, i) => symIcon(i));
+const SYM_ICONS = SYM.map((_, i) => SYM_W[i] > 1 ? symIcon(i, 40) : symIcon(i));
 
 // ---------- 설정 값 ----------
-const IDS = { filet: ['N', 'dark', 'lstr', 'cov', 'contrast', 'cdel', 'lw', 'c4', 'carve', 'inv', 'island', 'mg', 'rowsFix'], knit: ['N', 'kc', 'island', 'mg', 'rowsFix'] };
+const IDS = { filet: ['N', 'dark', 'lstr', 'cov', 'contrast', 'cdel', 'lw', 'c4', 'carve', 'inv', 'island', 'mg', 'rowsFix', 'picW', 'offX', 'offY'], knit: ['N', 'kc', 'island', 'mg', 'rowsFix', 'picW', 'offX', 'offY'] };
 const DEFAULTS = {
-  filet: { fmode: 'line', N: '60', dark: '150', lstr: '35', cov: '50', contrast: true, cdel: '60', lw: '1', c4: true, carve: true, inv: false, island: '0', mg: '-1', rowsFix: '0' },
-  knit: { N: '40', kc: '4', island: '1', mg: '-1', rowsFix: '0' },
+  filet: { fmode: 'line', N: '60', dark: '150', lstr: '35', cov: '50', contrast: true, cdel: '60', lw: '1', c4: true, carve: true, inv: false, island: '0', mg: '-1', rowsFix: '0', picW: '0', offX: '0', offY: '0' },
+  knit: { N: '40', kc: '4', island: '1', mg: '-1', rowsFix: '0', picW: '0', offX: '0', offY: '0' },
 };
 const kind = () => st.work ? st.work.kind : 'filet';
 function snap() { const s = {}; if (kind() === 'filet') s.fmode = st.fmode; for (const id of IDS[kind()]) { const el = $('#' + id); s[id] = el.type === 'checkbox' ? el.checked : el.value; } return s; }
@@ -92,21 +115,41 @@ function aspect() {
 function convOpt() {
   const v = id => $('#' + id).value, n = id => +$('#' + id).value, c = id => $('#' + id).checked;
   const N = Math.min(250, Math.max(10, parseInt(v('N')) || 60)), rows = parseInt(v('rowsFix')) || 0;
-  if (kind() === 'filet') return { N, mode: st.fmode, lineDark: n('dark'), lineStrength: n('lstr') / 100, coverage: n('cov') / 100, contrast: c('contrast'), contrastDelta: 100 - n('cdel'), lineWidth: n('lw'), connect4: c('c4'), carveInner: c('carve'), minIsland: n('island'), invert: c('inv'), margin: n('mg'), rows, aspect: aspect() };
-  return { N, k: n('kc'), minIsland: n('island'), margin: n('mg') < 0 ? 0 : n('mg'), rows, aspect: aspect() };
+  const pic = { picW: Math.max(0, parseInt(v('picW')) || 0), offX: parseInt(v('offX')) || 0, offY: parseInt(v('offY')) || 0 };
+  if (kind() === 'filet') return { ...pic, N, mode: st.fmode, lineDark: n('dark'), lineStrength: n('lstr') / 100, coverage: n('cov') / 100, contrast: c('contrast'), contrastDelta: 100 - n('cdel'), lineWidth: n('lw'), connect4: c('c4'), carveInner: c('carve'), minIsland: n('island'), invert: c('inv'), margin: n('mg'), rows, aspect: aspect() };
+  return { ...pic, N, k: n('kc'), minIsland: n('island'), margin: n('mg') < 0 ? 0 : n('mg'), rows, aspect: aspect() };
 }
 function labels() {
   $('#Nout').textContent = $('#N').value + (kind() === 'knit' ? '코' : '칸');
   $('#darkOut').textContent = $('#dark').value; $('#lstrOut').textContent = $('#lstr').value + '%'; $('#covOut').textContent = $('#cov').value + '%';
   $('#cdelOut').textContent = $('#cdel').value; $('#kOut').textContent = $('#kc').value + '색';
   $('#islandOut').textContent = +$('#island').value ? $('#island').value + '칸 이하' : '끔';
+  const u = kind() === 'knit' ? '코' : '칸', pw = +$('#picW').value || 0, N = +$('#N').value || 0;
+  const auto = st.raw && st.raw.picCols ? st.raw.picCols : 0;
+  $('#picOut').textContent = pw > 0 ? pw + u + ' (도안의 ' + Math.round(pw / Math.max(1, N) * 100) + '%)' : '자동' + (auto ? ' (' + auto + u + ')' : '');
+  $('#picR').value = pw > 0 ? pw : (auto || N);
+  const ox = +$('#offX').value || 0, oy = +$('#offY').value || 0;
+  $('#posOut').textContent = !ox && !oy ? '가운데' : [ox ? (ox > 0 ? '오른쪽 ' : '왼쪽 ') + Math.abs(ox) : '', oy ? (oy > 0 ? '아래 ' : '위 ') + Math.abs(oy) : ''].filter(Boolean).join(', ');
+  $('#szOut').textContent = st.res && st.work && st.work.source === 'image' ? st.res.cols + u + ' × ' + st.res.rows + '단' : '';
 }
 function modeUI() { for (const b of $$('#fMode button')) b.setAttribute('aria-pressed', b.dataset.m === st.fmode); $('#gCov').hidden = st.fmode !== 'fill'; }
 
 // ---------- 변환과 칸 데이터 ----------
 function computeRaw() {
   const w = st.work;
-  if (w.source === 'image') return w.kind === 'filet' ? FiletCore.convert(st.src, convOpt()) : FiletKnit.convert(st.src, convOpt());
+  if (w.source === 'image') {
+    const o = convOpt(), C = w.kind === 'filet' ? FiletCore : FiletKnit;
+    const m = o.margin >= 0 ? o.margin : (w.kind === 'filet' ? (o.N >= 40 ? 2 : 1) : 0);
+    const conv = pw => C.convert(st.src, Object.assign({}, o, { N: Math.max(3, pw), margin: 0, rows: 0 }));
+    let pic = conv(o.picW > 0 ? o.picW : o.N - 2 * m);
+    const R = o.rows > 0 ? o.rows : pic.rows + 2 * m;
+    // 그림 크기가 자동이고 세로 단수를 정했으면, 세로에도 들어가도록 줄임
+    for (let t = 0; t < 4 && !(o.picW > 0) && o.rows > 0 && pic.rows > R - 2 * m && pic.cols > 3; t++) pic = conv(Math.floor(pic.cols * (R - 2 * m) / pic.rows) - (t ? 1 : 0));
+    const N = o.N, x0 = Math.floor((N - pic.cols) / 2) + o.offX, y0 = Math.floor((R - pic.rows) / 2) + o.offY, g = new Uint8Array(N * R);
+    for (let r = 0; r < pic.rows; r++) { const tr = r + y0; if (tr < 0 || tr >= R) continue; for (let c = 0; c < pic.cols; c++) { const tc = c + x0; if (tc >= 0 && tc < N) g[tr * N + tc] = pic.grid[r * pic.cols + c]; } }
+    const geom = { ox: pic.geom.ox - x0 * pic.geom.cw, oy: pic.geom.oy - y0 * pic.geom.ch, cw: pic.geom.cw, ch: pic.geom.ch };
+    return { cols: N, rows: R, grid: g, geom, margin: m, palette: pic.palette, repaired: pic.repaired, picCols: pic.cols, picRows: pic.rows };
+  }
   return { cols: w.base.cols, rows: w.base.rows, grid: w.base.grid, geom: null, margin: 0 };
 }
 function padded(raw) {
@@ -161,12 +204,12 @@ function run(fromHist, opening) {
     else if (n0) note = '도안 크기나 위치가 바뀌어서 고친 ' + n0 + '칸은 따로 보관했습니다. 설정을 되돌리면 다시 나타납니다.';
   } else { st.raw = raw; syncPalette(raw); st.res = padded(raw); }
   st.key = key;
-  rebuildGrid();
+  rebuildGrid(); labels();
   if (prevDims !== st.res.cols + 'x' + st.res.rows) V.fitted = false;
   afterChange(!opening); toast(note);
 }
 function afterChange(save = true) {
-  chip(); $('#sUndo').disabled = !st.setHist.length; updateUndo(); renderPickers();
+  chip(); kUpdate(); $('#sUndo').disabled = !st.setHist.length; updateUndo(); renderPickers();
   requestDraw(); if (save) persist();
 }
 function updateUndo() { for (const b of $$('[data-act=undo]')) b.disabled = !st.undo.length; }
@@ -212,7 +255,17 @@ function paintCells(ctx, x0, y0, cs, c0, c1, r0, r1, alpha) {
     if (k) { ctx.fillStyle = pal[v] || '#fff'; ctx.globalAlpha = alpha; ctx.fillRect(x0 + c * cs, y0 + r * cs, cs + 0.5, cs + 0.5); ctx.globalAlpha = 1; }
     else if (v) { ctx.fillStyle = alpha < 1 ? 'rgba(29,33,37,.78)' : '#1d2125'; ctx.fillRect(x0 + c * cs, y0 + r * cs, cs + 0.5, cs + 0.5); }
   }
-  if (k && cs >= 5) for (let r = r0; r < r1; r++) for (let c = c0; c < c1; c++) { const s = st.sym[r * cols + c]; if (s) drawSym(ctx, s, x0 + c * cs, y0 + r * cs, cs, lumHex(pal[g[r * cols + c]] || '#ffffff') < 110 ? '#fff' : '#1d2125'); }
+  if (k && cs >= 5) for (let r = r0; r < r1; r++) for (let c = Math.max(0, c0 - 5); c < c1; c++) {
+    const s = st.sym[r * cols + c]; if (!s || s === CONT) continue;
+    const col = lumHex(pal[g[r * cols + c]] || '#ffffff') < 110 ? '#fff' : '#1d2125';
+    if (SYM_W[s] > 1) {
+      // 꽈배기가 덮는 칸들이 밝고 어두운 색이 섞여 있으면 테두리를 깔아 둡니다
+      let dark = 0; const w = SYM_W[s]; for (let q = 0; q < w && c + q < cols; q++) if (lumHex(pal[g[r * cols + c + q]] || '#ffffff') < 110) dark++;
+      if (dark === 0) drawCable(ctx, s, x0 + c * cs, y0 + r * cs, cs, cs, '#1d2125');
+      else if (dark === w) drawCable(ctx, s, x0 + c * cs, y0 + r * cs, cs, cs, '#fff');
+      else drawCable(ctx, s, x0 + c * cs, y0 + r * cs, cs, cs, '#1d2125', 'rgba(255,255,255,.92)');
+    } else drawSym(ctx, s, x0 + c * cs, y0 + r * cs, cs, col);
+  }
 }
 function gridLines(ctx, x0, y0, cs, c0, c1, r0, r1) {
   const { rows, cols } = st.res, k = kind() === 'knit';
@@ -243,6 +296,12 @@ function drawView() {
   const r0 = Math.max(0, Math.floor((RT - y0) / cs)), r1 = Math.min(rows, Math.ceil((h - y0) / cs));
   paintCells(ctx, x0, y0, cs, c0, c1, r0, r1, ov ? 0.7 : 1);
   gridLines(ctx, x0, y0, cs, c0, c1, r0, r1);
+  if (st.kmode) {
+    const cur = st.krow, rc = rows - cur; // 지금 단의 화면 줄 번호 (위에서부터)
+    const doneTop = Math.max(0, rc + 1); // 그 아래 줄들이 다 뜬 단
+    if (doneTop < rows) { ctx.fillStyle = 'rgba(140,146,152,.62)'; ctx.fillRect(x0, y0 + doneTop * cs, cols * cs, (rows - doneTop) * cs); }
+    if (cur <= rows) { ctx.strokeStyle = '#c2255c'; ctx.lineWidth = 3; ctx.strokeRect(x0 - 1.5, y0 + rc * cs - 1.5, cols * cs + 3, cs + 3); }
+  }
   ctx.restore();
   // 번호 자
   ctx.fillStyle = '#f6f7f8'; ctx.fillRect(0, 0, w, RT); ctx.fillRect(0, 0, RL, h);
@@ -256,8 +315,9 @@ function drawView() {
   for (let r = 0; r < rows; r++) {
     const y = y0 + (r + 0.5) * cs; if (y < RT - 10 || y > h + 10) continue;
     const dan = rows - r;
-    if (dan % step === 0 || dan === 1) { ctx.textAlign = 'right'; ctx.fillStyle = '#4a525a'; ctx.fillText(dan, cs >= 11 ? RL - 16 : RL - 5, y); }
-    if (cs >= 11) { ctx.textAlign = 'center'; ctx.fillStyle = '#9aa1a8'; ctx.fillText(arrowLeft(dan) ? '←' : '→', RL - 8, y); }
+    const curRow = st.kmode && dan === st.krow;
+    if (dan % step === 0 || dan === 1 || curRow) { ctx.textAlign = 'right'; ctx.fillStyle = curRow ? '#c2255c' : '#4a525a'; ctx.fillText(dan, cs >= 11 ? RL - 16 : RL - 5, y); }
+    if (cs >= 11) { ctx.textAlign = 'center'; ctx.fillStyle = curRow ? '#c2255c' : '#9aa1a8'; ctx.fillText(arrowLeft(dan) ? '←' : '→', RL - 8, y); }
   }
   ctx.restore();
 }
@@ -282,12 +342,40 @@ function floodFill(i, v) {
   return n;
 }
 function startPinch() { const [a, b] = [...ptrs.values()]; gest = { type: 'pinch', mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, d: Math.hypot(a.x - b.x, a.y - b.y) || 1, s: V.s, tx: V.tx, ty: V.ty }; }
+// 여러 칸 기호: 첫 칸(왼쪽)에 기호 번호, 나머지 칸은 CONT
+function cableAnchor(i) {
+  const { cols } = st.res, r = Math.floor(i / cols); let c = i % cols;
+  while (c > 0 && st.sym[r * cols + c] === CONT) c--;
+  const a = r * cols + c; return SYM_W[st.sym[a]] > 1 ? a : -1;
+}
+function clearSym(i) {
+  if (i < 0) return false;
+  if (st.sym[i] === CONT || SYM_W[st.sym[i]] > 1) { const a = cableAnchor(i); if (a >= 0) { const w = SYM_W[st.sym[a]]; for (let q = 0; q < w; q++) setSym(a + q, 0); return true; } }
+  return setSym(i, 0);
+}
+function placeSym(i, v) {
+  if (i < 0) return false;
+  const { cols } = st.res, r = Math.floor(i / cols), w = SYM_W[v] || 1;
+  if (w === 1) { if (st.sym[i] === CONT || SYM_W[st.sym[i]] > 1) clearSym(i); return setSym(i, v); }
+  let c = Math.min(i % cols, cols - w); if (c < 0) return false;
+  const a = r * cols + c;
+  for (let q = 0; q < w; q++) if (st.sym[a + q]) clearSym(a + q);
+  setSym(a, v); for (let q = 1; q < w; q++) setSym(a + q, CONT);
+  return true;
+}
+function symAt(i) { const s = st.sym[i]; if (s !== CONT) return s; const a = cableAnchor(i); return a >= 0 ? st.sym[a] : 0; }
 function paintValue(i) {
   if (kind() === 'filet') return st.grid[i] ? 0 : 1;
-  if (st.layer === 'sym') return st.sym[i] === st.symSel ? 0 : st.symSel;
+  if (st.layer === 'sym') return st.symSel && symAt(i) === st.symSel ? 0 : st.symSel;
   return st.color;
 }
-function applyPaint(i, val) { return kind() === 'knit' && st.layer === 'sym' ? setSym(i, val) : setColor(i, val); }
+function applyPaint(i, val, first) {
+  if (kind() === 'knit' && st.layer === 'sym') {
+    if (SYM_W[val] > 1 && !first) return false; // 꽈배기는 탭 한 번에 하나
+    return val ? placeSym(i, val) : clearSym(i);
+  }
+  return setColor(i, val);
+}
 view.addEventListener('pointerdown', e => {
   if (!st.res) return;
   const pen = e.pointerType === 'pen';
@@ -297,11 +385,12 @@ view.addEventListener('pointerdown', e => {
   ptrs.set(e.pointerId, local(e));
   if (ptrs.size === 1) {
     const p = local(e), i = cellAt(p);
-    const canPaint = pen || (!penOnly() && (st.editing || st.tool === 'fill'));
+    st.tapStart = { x: p.x, y: p.y, t: Date.now() };
+    const canPaint = !st.kmode && (pen || (!penOnly() && (st.editing || st.tool === 'fill')));
     if (canPaint && i >= 0) {
       if (kind() === 'knit' && st.tool === 'fill' && st.layer === 'color') { const u = snapUndo(); if (floodFill(i, st.color)) { pushUndo(u); afterChange(); } gest = { type: 'none' }; return; }
       gest = { type: 'paint', pen, before: snapUndo(), val: paintValue(i), changed: false };
-      gest.changed = applyPaint(i, gest.val); requestDraw();
+      gest.changed = applyPaint(i, gest.val, true); requestDraw();
     } else gest = { type: 'pan', p, tx: V.tx, ty: V.ty };
   } else if (ptrs.size === 2) {
     if (gest && gest.type === 'paint' && !gest.pen) { if (gest.changed) { st.edits = gest.before.e; st.symE = gest.before.s; rebuildGrid(); } }
@@ -326,8 +415,15 @@ function endPtr(e) {
   if (!ptrs.has(e.pointerId)) return;
   ptrs.delete(e.pointerId);
   if (gest && gest.type === 'paint' && ptrs.size === 0) { if (gest.changed) { pushUndo(gest.before); afterChange(); } gest = null; return; }
-  if (ptrs.size === 1) { const p = [...ptrs.values()][0]; gest = { type: 'pan', p, tx: V.tx, ty: V.ty }; }
-  else if (!ptrs.size) gest = null;
+  if (ptrs.size === 1) { const p = [...ptrs.values()][0]; gest = { type: 'pan', p, tx: V.tx, ty: V.ty }; st.tapStart = null; }
+  else if (!ptrs.size) {
+    // 뜨기 모드: 거의 움직이지 않은 탭이면 그 단으로 이동
+    if (st.kmode && st.tapStart && gest && gest.type === 'pan') {
+      const p = local(e), moved = Math.hypot(p.x - st.tapStart.x, p.y - st.tapStart.y);
+      if (moved < 8 && Date.now() - st.tapStart.t < 500) { const i = cellAt(p); if (i >= 0) setKrow(st.res.rows - Math.floor(i / st.res.cols), true); }
+    }
+    gest = null; st.tapStart = null;
+  }
 }
 view.addEventListener('pointerup', endPtr); view.addEventListener('pointercancel', endPtr);
 view.addEventListener('wheel', e => {
@@ -347,11 +443,65 @@ function refreshPill() {
   else pill('');
 }
 
+// ---------- 한 단씩 뜨기 ----------
+function setKmode(on, quiet) {
+  st.kmode = on; st.editing = false; if (on) st.tool = 'paint';
+  $('#ebody').classList.toggle('kmode', on); document.body.classList.toggle('kmode', on); $('#kbar').hidden = !on;
+  if (on) { pill(''); setKrow(st.krow, false); centerRow(); if (!quiet) toast('뜨기 모드: 칸 수정이 잠깁니다. 다 뜬 단은 회색으로 바뀝니다.'); }
+  else refreshPill();
+  syncToolState(); requestDraw();
+}
+function setKrow(n, center) {
+  if (!st.res) return;
+  const rows = st.res.rows, old = st.krow; st.krow = Math.max(1, Math.min(rows + 1, n));
+  kUpdate(); requestDraw(); if (center) centerRow(); if (st.krow !== old) persist();
+}
+function centerRow() {
+  if (!st.res) return;
+  if (!V.fitted) fitView();
+  const cs = BASE * V.s, r = st.res.rows - Math.min(st.krow, st.res.rows), h = stage.clientHeight;
+  V.ty = (h - 150) / 2 - (r + 0.5) * cs + RT; requestDraw();
+}
+// 한 단의 뜨는 순서대로 묶어 읽기
+function rowText(dan) {
+  const { cols, rows } = st.res, r = rows - dan, left = arrowLeft(dan), k = kind() === 'knit';
+  const order = left ? [...Array(cols).keys()].reverse() : [...Array(cols).keys()];
+  const items = [], doneCable = new Set();
+  for (const c of order) {
+    const i = r * cols + c;
+    if (k) {
+      const s = st.sym[i];
+      if (s === CONT || SYM_W[s] > 1) { const a = cableAnchor(i); if (a < 0 || doneCable.has(a)) continue; doneCable.add(a); const v = st.sym[a]; items.push({ key: 'c' + a, label: `<em>${SYM[v]}</em> (${LET(st.grid[a])}, ${SYM_W[v]}코)`, n: 1, solo: true }); continue; }
+      const key = st.grid[i] + '|' + s, last = items[items.length - 1];
+      if (last && last.key === key) last.n++; else items.push({ key, label: LET(st.grid[i]) + (s ? ' <em>' + SYM[s] + '</em>' : ''), n: 1 });
+    } else {
+      const v = st.grid[i], key = 'f' + v, last = items[items.length - 1];
+      if (last && last.key === key) last.n++; else items.push({ key, label: v ? '메움' : '빈칸', n: 1 });
+    }
+  }
+  return items.map(x => x.solo ? x.label : x.label + ' ' + x.n).join(', ');
+}
+function kUpdate() {
+  if (!st.res || !st.kmode) return;
+  const rows = st.res.rows, n = st.krow, k = kind() === 'knit', u = k ? '코' : '칸';
+  if (n > rows) { $('#kRow').textContent = '완성!'; $('#kSub').textContent = rows + '단을 모두 떴습니다'; $('#kIns').innerHTML = '수고했어요. "1단부터 다시"를 누르면 처음부터 다시 셉니다.'; }
+  else {
+    const left = arrowLeft(n);
+    $('#kRow').textContent = n + '단 / ' + rows + '단';
+    $('#kSub').textContent = (left ? '← 오른쪽에서 왼쪽으로' : '→ 왼쪽에서 오른쪽으로') + ', ' + st.res.cols + u + (k ? '' : ' (기둥 ' + (st.res.cols * 3 + 1) + '코)');
+    $('#kIns').innerHTML = rowText(n);
+  }
+  $('#kPrev').disabled = n <= 1; $('#kNext').disabled = n > rows;
+}
+$('#kPrev').addEventListener('click', () => setKrow(st.krow - 1, true));
+$('#kNext').addEventListener('click', () => { setKrow(st.krow + 1, true); if (st.krow > st.res.rows) toast('마지막 단까지 다 떴어요!'); });
+$('#kReset').addEventListener('click', () => setKrow(1, true));
+
 // ---------- 도구 막대 ----------
 function tools() {
   const k = kind() === 'knit', img = st.work.source === 'image';
-  const t = [['edit', 'pen', '칠하기'], ...(k ? [['fill', 'bucket', '채우기']] : []), ['undo', 'undo', '되돌리기'], ...(img ? [['over', 'over', '원본 겹침']] : []), ['size', 'size', k ? '코와 단' : '칸과 단'], ['set', 'set', '설정'], ['save', 'save', '저장']];
-  const html = wide => t.filter(x => !(wide && x[0] === 'set')).map(([a, ic, l]) => `<button class="tb" data-act="${a}" ${a === 'edit' || a === 'fill' || a === 'over' ? 'aria-pressed="false"' : ''}>${svg(ic)}${l}</button>`).join('');
+  const t = [['edit', 'pen', '칠하기'], ...(k ? [['fill', 'bucket', '채우기']] : []), ['undo', 'undo', '되돌리기'], ...(img ? [['over', 'over', '원본 겹침']] : []), ['size', 'size', k ? '코와 단' : '칸과 단'], ['kmode', 'play', '뜨기'], ['set', 'set', '설정'], ['save', 'save', '저장']];
+  const html = wide => t.filter(x => !(wide && x[0] === 'set')).map(([a, ic, l]) => `<button class="tb" data-act="${a}" ${a === 'edit' || a === 'fill' || a === 'over' || a === 'kmode' ? 'aria-pressed="false"' : ''}>${svg(ic)}${l}</button>`).join('');
   $('#rail').innerHTML = html(true); $('#bar').innerHTML = html(false);
   syncToolState();
 }
@@ -360,7 +510,11 @@ function syncToolState() {
   for (const b of $$('[data-act=edit]')) b.setAttribute('aria-pressed', po ? st.tool !== 'fill' : st.editing && st.tool !== 'fill');
   for (const b of $$('[data-act=fill]')) b.setAttribute('aria-pressed', st.tool === 'fill');
   for (const b of $$('[data-act=over]')) b.setAttribute('aria-pressed', st.overlay);
+  for (const b of $$('[data-act=kmode]')) b.setAttribute('aria-pressed', st.kmode);
   updateUndo();
+  // 뜨기 모드에서는 고치는 도구를 잠금
+  for (const b of $$('[data-act=edit],[data-act=fill],[data-act=undo],[data-act=size]')) if (st.kmode) b.disabled = true; else if (b.dataset.act !== 'undo') b.disabled = false;
+  if (!st.kmode) updateUndo();
 }
 function onTool(a) {
   if (a === 'edit') { if (penOnly()) st.tool = 'paint'; else if (st.tool === 'fill') { st.tool = 'paint'; st.editing = true; } else st.editing = !st.editing; refreshPill(); }
@@ -370,6 +524,7 @@ function onTool(a) {
   else if (a === 'size') sizeModal();
   else if (a === 'set') openPanel();
   else if (a === 'save') saveModal();
+  else if (a === 'kmode') setKmode(!st.kmode);
   syncToolState();
 }
 for (const el of [$('#rail'), $('#bar')]) el.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) onTool(b.dataset.act); });
@@ -378,7 +533,7 @@ for (const el of [$('#rail'), $('#bar')]) el.addEventListener('click', e => { co
 function pickerHtml() {
   const pal = st.work.palette;
   const sw = pal.map((p, i) => `<button class="sw" data-c="${i}" aria-pressed="${st.layer === 'color' && st.color === i}" style="background:${escH(p.hex)};color:${lumHex(p.hex) < 120 ? '#fff' : '#1d2125'}" aria-label="${LET(i)} ${escH(p.name)}">${LET(i)}</button>`).join('');
-  const sy = SYM.map((_, i) => `<button class="sy" data-s="${i}" aria-pressed="${st.layer === 'sym' && st.symSel === i}" aria-label="${SYM_SHORT[i]}"><img src="${SYM_ICONS[i]}" width="28" height="28" alt=""></button>`).join('');
+  const sy = SYM.map((_, i) => `<button class="sy${SYM_W[i] > 1 ? ' wide' : ''}" data-s="${i}" aria-pressed="${st.layer === 'sym' && st.symSel === i}" aria-label="${SYM_SHORT[i]}" title="${SYM_SHORT[i]}"><img src="${SYM_ICONS[i]}" width="${SYM_W[i] > 1 ? 40 : 28}" height="28" alt=""></button>`).join('');
   return { sw, sy };
 }
 function renderPickers() {
@@ -387,6 +542,12 @@ function renderPickers() {
   $('#strip').innerHTML = sw + add + '<span class="vsep"></span>' + sy;
   $('#dock').innerHTML = sw + add + '<span class="vsep"></span>' + sy; $('#dock').classList.add('knit');
   $('#panelColors').innerHTML = sw; $('#panelSyms').innerHTML = sy;
+  // 범례: 쓴 색과 기호, 개수
+  const pal = st.work.palette, cc = new Array(pal.length).fill(0), sc = new Map();
+  if (st.grid && st.sym && st.res) { for (const v of st.grid) if (v < cc.length) cc[v]++; for (const v of st.sym) if (v && v !== CONT) sc.set(v, (sc.get(v) || 0) + 1); }
+  const lgC = pal.map((p, i) => cc[i] ? `<div class="lg"><i style="background:${escH(p.hex)}"></i><span>${LET(i)}${p.name ? ' ' + escH(p.name) : ''}</span><b>${cc[i]}코</b></div>` : '').join('');
+  const lgS = [...sc.keys()].sort((x, y) => x - y).map(v => `<div class="lg"><img src="${SYM_ICONS[v]}" alt=""><span>${SYM[v]}</span><b>${sc.get(v)}${SYM_W[v] > 1 ? '곳' : '코'}</b></div>`).join('');
+  $('#legend').innerHTML = lgC + lgS || '<p class="note">아직 칠한 칸이 없습니다.</p>';
   for (const b of $$('#knitMode button')) b.setAttribute('aria-pressed', b.dataset.m === (st.work.mode || 'flat'));
 }
 function onPick(e) {
@@ -472,11 +633,20 @@ $('#N').addEventListener('input', () => { $('#Nr').value = $('#N').value; schedu
 $('#Nr').addEventListener('input', () => { $('#N').value = $('#Nr').value; schedule(); });
 $('#Nm').addEventListener('click', () => { $('#N').value = Math.max(10, (+$('#N').value || 60) - 1); $('#Nr').value = $('#N').value; schedule(); });
 $('#Np').addEventListener('click', () => { $('#N').value = Math.min(250, (+$('#N').value || 60) + 1); $('#Nr').value = $('#N').value; schedule(); });
-for (const id of ['dark', 'lstr', 'cov', 'contrast', 'cdel', 'lw', 'c4', 'carve', 'inv', 'island', 'mg', 'rowsFix', 'kc']) $('#' + id).addEventListener('input', schedule);
+for (const id of ['dark', 'lstr', 'cov', 'contrast', 'cdel', 'lw', 'c4', 'carve', 'inv', 'island', 'mg', 'rowsFix', 'kc', 'picW']) $('#' + id).addEventListener('input', schedule);
+const curPic = () => +$('#picW').value || (st.raw && st.raw.picCols) || +$('#N').value;
+$('#picR').addEventListener('input', () => { $('#picW').value = $('#picR').value; schedule(); });
+$('#picM').addEventListener('click', () => { $('#picW').value = Math.max(3, curPic() - 1); schedule(); });
+$('#picP').addEventListener('click', () => { $('#picW').value = Math.min(400, curPic() + 1); schedule(); });
+$('#picAuto').addEventListener('click', () => { $('#picW').value = 0; schedule(); });
+const nudge = (dx, dy) => { $('#offX').value = (+$('#offX').value || 0) + dx; $('#offY').value = (+$('#offY').value || 0) + dy; schedule(); };
+$('#offL').addEventListener('click', () => nudge(-1, 0)); $('#offR').addEventListener('click', () => nudge(1, 0));
+$('#offU').addEventListener('click', () => nudge(0, -1)); $('#offD').addEventListener('click', () => nudge(0, 1));
+$('#offC').addEventListener('click', () => { $('#offX').value = 0; $('#offY').value = 0; schedule(); });
 $('#dir').addEventListener('input', () => { st.work.dir = $('#dir').value; requestDraw(); persist(); });
 $('#penOnly').addEventListener('change', () => { st.prefs.penOnly = $('#penOnly').checked; savePrefs(); if (st.prefs.penOnly) st.editing = false; syncToolState(); refreshPill(); toast(st.prefs.penOnly ? '이제 펜슬로만 칠합니다. 손가락은 이동과 확대만 합니다.' : '손가락으로도 칠할 수 있습니다. "칠하기"를 켜고 쓰세요.'); });
 $('#sUndo').addEventListener('click', () => { const s = st.setHist.pop(); if (!s) return; clearTimeout(timer); applySnap(s); st.lastSet = snap(); run(true); });
-$('#sReset').addEventListener('click', () => { const d = Object.assign({}, DEFAULTS[kind()], { N: $('#N').value, rowsFix: $('#rowsFix').value }); if (sameSnap(d, snap())) return; clearTimeout(timer); applySnap(d); run(false); });
+$('#sReset').addEventListener('click', () => { const d = Object.assign({}, DEFAULTS[kind()], { N: $('#N').value, rowsFix: $('#rowsFix').value, picW: $('#picW').value, offX: $('#offX').value, offY: $('#offY').value }); if (sameSnap(d, snap())) return; clearTimeout(timer); applySnap(d); run(false); });
 $('#srcChange').addEventListener('click', () => { st.pending = { flow: 'replaceSrc' }; $('#fileImg').click(); });
 
 
@@ -516,7 +686,9 @@ const INFO = {
   carve: { t: '면 안의 선은 빈칸으로', b: '<p>면 채움 방식에서 모양 안쪽의 선(눈, 입, 무늬)을 빈칸으로 남겨서 보이게 합니다.</p><ul><li><b>켜면</b>: 꽉 찬 모양 안에 얼굴이나 무늬가 보여요.</li><li><b>끄면</b>: 안쪽 선 없이 실루엣만 남아요.</li></ul>', ex: [['끄면: 실루엣만', PAT.disc], ['켜면: 안쪽 선이 보임', PAT.face]] },
   inv: { t: '메움칸과 빈칸 반전', b: '<p>메움칸과 빈칸을 서로 바꿉니다. 그림은 빈칸(구멍)으로 보이게 하고 바탕을 메우고 싶을 때 씁니다.</p><ul><li>예: 테이블보 가운데에 하트 모양 구멍을 내고 싶을 때</li></ul>', ex: [['그대로', PAT.heart], ['반전', inv(PAT.heart)]] },
   mg: { t: '여백', b: '<p>그림 둘레에 비워 둘 칸 수입니다. 자동이면 방안뜨기는 가로 40칸 이상일 때 2칸, 그보다 작으면 1칸이고, 대바늘은 0칸입니다.</p><ul><li><b>0칸</b>: 그림이 가장자리까지 꽉 차요.</li><li><b>늘리면</b>: 테두리에 여유가 생겨서 가장자리 마무리가 편해요.</li></ul>', ex: [['0칸', PAT.heart], ['2칸', pad(PAT.heart, 2)]] },
-  rowsFix: { t: '세로 단수 고정', b: '<p>세로 단수를 직접 정합니다. 0이면 그림 비율대로 자동으로 정해요.</p><p>숫자를 넣으면 그 단수 안에 그림이 들어가도록 그림 크기를 다시 맞추고, 남는 곳은 빈칸으로 채웁니다.</p><p>그림 크기는 그대로 두고 위아래로 단만 붙이거나 자르고 싶으면 도구 막대의 "칸과 단"을 쓰세요.</p>' },
+  canvas: { t: '도안 크기', b: '<p>완성할 도안 전체의 가로 칸수(대바늘은 코수)와 세로 단수입니다.</p><ul><li><b>세로 단수 0</b>: 그림 비율에 맞춰 자동으로 정해요.</li><li><b>숫자를 넣으면</b>: 그 크기로 고정해요. 그림은 아래 "그림 크기"만큼 들어가고, 남는 곳은 빈칸(대바늘은 바탕색 A)이 돼요.</li></ul><p>도안 크기는 그대로 두고 가장자리에 단이나 칸만 붙이고 자르려면 도구 막대의 "칸과 단"을 쓰세요.</p>', ex: [['그림에 맞춘 도안', PAT.heart], ['도안을 크게 고정', pad(PAT.heart, 3)]] },
+  picW: { t: '그림 크기', b: '<p>도안 안에서 그림이 차지하는 가로 칸수(코수)입니다. 세로는 그림 비율대로 따라가요.</p><ul><li><b>자동</b>: 여백을 뺀 도안 너비에 꽉 차게 넣어요. 세로 단수를 정했으면 세로에도 들어가도록 줄여요.</li><li><b>숫자를 넣으면</b>: 그 크기로 만들어요. 도안보다 크면 넘치는 부분은 잘려요.</li></ul><p>테이블보 가운데에 작은 무늬를 넣을 때처럼, 도안은 크게 두고 그림만 작게 할 때 써요.</p>', ex: [['자동 (꽉 차게)', pad(PAT.heart, 1)], ['그림만 작게', pad(['.###.', '#####', '#####', '.###.', '..#..'], 3)]] },
+  pos: { t: '그림 위치', b: '<p>화살표를 누를 때마다 그림이 1칸씩 움직입니다. "가운데로"를 누르면 가운데로 돌아와요. 도안 밖으로 나간 부분은 잘려요.</p><p>그림 크기나 위치를 바꾸면 그전에 고친 칸은 따로 보관되고, "설정 되돌리기"로 다시 돌아와요. 그래서 크기와 위치를 먼저 정하고 칸을 고치는 게 편해요.</p>', ex: [['가운데', pad(PAT.heart, 2)], ['왼쪽 위로 옮김', [...pad(PAT.heart, 2).slice(2).map(r => r.slice(2) + '..'), '.............', '.............']]] },
   knitMode: { t: '뜨는 방식', b: '<p>도안을 읽는 방향이 달라집니다.</p><ul><li><b>평면뜨기</b>: 앞뒤로 왔다 갔다 뜰 때. 1단은 오른쪽에서 왼쪽, 2단은 왼쪽에서 오른쪽으로 번갈아 읽어요.</li><li><b>원통뜨기</b>: 둥글게 돌려 뜰 때(모자, 넥워머). 모든 단을 오른쪽에서 왼쪽으로 읽어요.</li></ul><p>왼쪽 단 번호 옆 화살표가 이 방향대로 바뀝니다.</p>' },
   penOnly: { t: '펜슬로만 칠하기', b: '<p>켜면 칠하기나 채우기가 선택되어 있어도 손가락으로 도안을 만지면 칠하지 않고, 화면 이동과 확대만 합니다. 칠하기와 채우기는 펜슬로만 됩니다.</p><ul><li>아이패드에서는 처음부터 켜져 있어요.</li><li>아이폰처럼 펜슬이 없는 기기에서는 꺼 두고, "칠하기"를 켜서 손가락으로 칠하세요.</li></ul><p>이 설정은 기기마다 따로 저장됩니다.</p>' },
   dir: { t: '1단 시작 방향', b: '<p>1단을 어느 쪽에서 시작해 뜨는지 정합니다. 2단부터는 단마다 방향이 바뀌어요.</p><ul><li><b>오른쪽 → 왼쪽</b>: 오른손잡이가 보통 뜨는 방향이에요.</li><li><b>왼쪽 → 오른쪽</b>: 왼손잡이이거나 반대쪽에서 시작할 때 고르세요.</li></ul><p>왼쪽 단 번호 옆 화살표가 이 방향대로 바뀝니다.</p>' },
@@ -608,7 +780,7 @@ function saveGauges() { st.gaugesAt = Date.now(); store.kvSet('gauges', { list: 
 function layoutPng(cols, rows, cs, legendRows) { const padL = Math.max(44, cs * 2.4), padT = Math.max(22, cs * 1.2); return { padL, padT, w: Math.ceil(padL + cols * cs + 12), h: Math.ceil(padT + rows * cs + 40 + legendRows * 30) }; }
 function renderPng(cs) {
   const { cols, rows } = st.res, k = kind() === 'knit', pal = k ? st.work.palette : null;
-  const usedSyms = k ? [...new Set(st.sym)].filter(v => v > 0).sort((a, b) => a - b) : [];
+  const usedSyms = k ? [...new Set(st.sym)].filter(v => v > 0 && v !== CONT).sort((a, b) => a - b) : [];
   const legendRows = k ? Math.ceil(pal.length / 4) + (usedSyms.length ? Math.ceil(usedSyms.length / 3) : 0) : 0;
   const L = layoutPng(cols, rows, cs, legendRows), cv = document.createElement('canvas'); cv.width = L.w; cv.height = L.h;
   const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, L.w, L.h);
@@ -631,13 +803,16 @@ function renderPng(cs) {
     ctx.font = '500 14px -apple-system, "Apple SD Gothic Neo", sans-serif';
     pal.forEach((p, i) => { const col = i % 4, row = Math.floor(i / 4), x = x0 + col * 180, y = ly + 14 + row * 30; ctx.fillStyle = p.hex; ctx.fillRect(x, y, 20, 20); ctx.strokeStyle = '#999'; ctx.strokeRect(x + .5, y + .5, 20, 20); ctx.fillStyle = '#1d2125'; ctx.fillText(LET(i) + (p.name ? ' ' + p.name : ' ' + p.hex.toUpperCase()), x + 28, y + 15); });
     const sy0 = ly + 14 + Math.ceil(pal.length / 4) * 30;
-    usedSyms.forEach((v, i) => { const x = x0 + (i % 3) * 240, y = sy0 + Math.floor(i / 3) * 30; ctx.strokeStyle = '#999'; ctx.strokeRect(x + .5, y + .5, 20, 20); drawSym(ctx, v, x, y, 21, '#1d2125'); ctx.fillStyle = '#1d2125'; ctx.fillText(SYM[v], x + 28, y + 15); });
+    usedSyms.forEach((v, i) => { const x = x0 + (i % 3) * 260, y = sy0 + Math.floor(i / 3) * 30, bw = SYM_W[v] > 1 ? 44 : 20; ctx.strokeStyle = '#999'; ctx.strokeRect(x + .5, y + .5, bw, 20); if (SYM_W[v] > 1) drawCable(ctx, v, x, y, bw / SYM_W[v], 21, '#1d2125'); else drawSym(ctx, v, x, y, 21, '#1d2125'); ctx.fillStyle = '#1d2125'; ctx.fillText(SYM[v], x + bw + 8, y + 15); });
   }
   // 검증: 칸 중심 색과 데이터 비교
   const px = ctx.getImageData(0, 0, L.w, L.h).data; let bad = 0;
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const x = Math.floor(x0 + (c + 0.2) * cs), y = Math.floor(y0 + (r + 0.2) * cs), q = (y * L.w + x) * 4, v = st.grid[r * cols + c];
-    if (k) { const n = parseInt(pal[v].hex.slice(1), 16); if (Math.abs(px[q] - (n >> 16)) + Math.abs(px[q + 1] - ((n >> 8) & 255)) + Math.abs(px[q + 2] - (n & 255)) > 30) bad++; }
+    if (k) {
+      const n = parseInt(pal[v].hex.slice(1), 16), ok = (fx, fy) => { const xx = Math.floor(x0 + (c + fx) * cs), yy = Math.floor(y0 + (r + fy) * cs), qq = (yy * L.w + xx) * 4; return Math.abs(px[qq] - (n >> 16)) + Math.abs(px[qq + 1] - ((n >> 8) & 255)) + Math.abs(px[qq + 2] - (n & 255)) <= 30; };
+      if (!ok(0.2, 0.2) && !ok(0.8, 0.5) && !ok(0.2, 0.8)) bad++;
+    }
     else if ((px[q] < 128 ? 1 : 0) !== v) bad++;
   }
   return { cv, bad };
@@ -717,6 +892,7 @@ async function persistNow() {
   w.cols = st.res.cols; w.rows = st.res.rows; w.pad = Object.assign({}, st.pad);
   if (w.source === 'image') { w.settings = snap(); w.key = st.key; w.stash = [...st.stash]; w.setHist = st.setHist.slice(-40); }
   w.edits = toRaw(st.edits, cols); w.sym = toRaw(st.symE, cols); w.undo = st.undo.slice(-40).map(u => ({ e: toRaw(u.e, cols), s: toRaw(u.s, cols) }));
+  w.progress = { row: st.krow };
   w.updatedAt = Date.now(); w.rev = newRev(); w.dirty = true; w.thumb = makeThumb();
   try { await store.put(w); } catch (e) { toast('기기에 저장하지 못했습니다. 저장 공간을 확인해 주세요.'); }
   if (sync && st.user) sync.schedule();
@@ -735,7 +911,8 @@ async function imageFromBlob(blob, max = 1600) {
 async function openWork(w) {
   st.work = w; st.pad = Object.assign({ t: 0, b: 0, l: 0, r: 0 }, w.pad || {});
   st.edits = new Map(); st.symE = new Map(); st.undo = []; st.res = null; st.raw = null;
-  st.overlay = false; st.editing = false; st.tool = 'paint'; st.layer = 'color'; st.color = Math.min(1, (w.palette || []).length - 1); st.symSel = 3;
+  st.overlay = false; st.editing = false; st.tool = 'paint'; st.kmode = false; st.krow = (w.progress && w.progress.row) || 1;
+  $('#ebody').classList.remove('kmode'); document.body.classList.remove('kmode'); $('#kbar').hidden = true; st.layer = 'color'; st.color = Math.min(1, (w.palette || []).length - 1); st.symSel = 3;
   st.stash = new Map(w.stash || []); st.setHist = w.setHist || []; st.key = null; st.src = null; st.srcCanvas = null;
   if (!w.palette) w.palette = [];
   if (w.source === 'image') {
@@ -928,7 +1105,7 @@ $('#iApply').addEventListener('click', async () => {
 
 // ---------- 목록 ----------
 async function showList() {
-  show('list'); acctBtn();
+  show('list'); acctBtn(); document.body.classList.remove('kmode');
   let ws = (await store.all()).filter(w => !w.deleted);
   if (st.filter !== 'all') ws = ws.filter(w => w.kind === st.filter);
   ws.sort((a, b) => b.updatedAt - a.updatedAt);
@@ -980,7 +1157,7 @@ function onSyncChange(id, type, x) {
   if (!$('#list').hidden) showList();
   if (st.work && st.work.id === id) {
     if (type === 'deleted') { toast('다른 기기에서 이 도안을 지웠습니다.'); st.work = null; showList(); }
-    else store.get(id).then(w => { if (w && st.work && st.work.id === id) { openWork(w); toast('다른 기기에서 고친 최신 내용으로 다시 불러왔습니다.'); } });
+    else store.get(id).then(async w => { if (w && st.work && st.work.id === id) { const wasK = st.kmode; await openWork(w); if (wasK) setKmode(true, true); toast('다른 기기에서 고친 최신 내용으로 다시 불러왔습니다.'); } });
   } else if (x && x.overwroteLocal) toast('다른 기기에서 더 나중에 고친 내용으로 맞췄습니다.');
 }
 function onSyncStatus(s) { st.syncStatus = s; if (st.work && !$('#editor').hidden) chip(); if (!$('#list').hidden) { $('#lSync').className = 'sync ' + (st.user ? s : ''); $('#lSync').innerHTML = st.user ? syncChip().replace(/^<span class="sync [^"]*">|<\/span>$/g, '') : ''; } }
@@ -1026,5 +1203,5 @@ window.addEventListener('pagehide', () => { if (st.work) persistNow(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && st.work) persistNow(); });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // 시험용
-window.__app = { st, V, store, run, persistNow, adjust, openWork, showList };
+window.__app = { st, V, store, run, persistNow, adjust, openWork, showList, setKrow };
 }

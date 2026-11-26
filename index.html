@@ -55,6 +55,8 @@ input[type=number],input[type=text],input[type=email],input[type=password],selec
 .ibody p{margin:0}.ibody ul{margin:0;padding-left:18px;display:grid;gap:4px}
 .step{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;gap:6px}
 .step input{text-align:center}
+.step4{display:grid;grid-template-columns:48px minmax(0,1fr) 48px 64px;gap:6px}.step4 input{text-align:center}
+.posb{display:grid;grid-template-columns:repeat(4,48px) minmax(0,1fr);gap:6px}.posb .btn{padding:0;font-size:18px}.posb #offC{font-size:14px}
 .sync{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--mute);white-space:nowrap}
 .sync i{width:8px;height:8px;border-radius:50%;background:#b8bdc2;display:inline-block}
 .sync.idle{color:#2f7d4f}.sync.idle i{background:var(--ok)}
@@ -109,8 +111,18 @@ input[type=number],input[type=text],input[type=email],input[type=password],selec
 .vsep{flex:none;width:1px;height:34px;background:var(--line);margin:0 2px}
 .sy{flex:none;width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .sy canvas{width:28px;height:28px}
+.sy.wide{width:56px}
+.legend{display:grid;gap:6px}.lg{display:flex;align-items:center;gap:10px;font-size:14px}.lg i{flex:none;width:22px;height:22px;border-radius:6px;border:1px solid rgba(0,0,0,.15)}.lg img{flex:none;height:22px}.lg span{flex:1}.lg b{font-weight:500;color:var(--mute);font-variant-numeric:tabular-nums}
 .sy[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc);background:#fff8fa}
 .dock{display:none}
+.kbar{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:min(760px,calc(100% - 20px));background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 28px rgba(0,0,0,.14);padding:10px 12px;display:grid;gap:8px;z-index:4}
+.krow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center}
+.kinfo{text-align:center;display:grid;line-height:1.25}.kinfo b{font-size:19px}.kinfo span{font-size:13px;color:var(--mute)}
+.kins{font-size:15px;line-height:1.5;max-height:4.6em;overflow-y:auto;background:var(--bg);border-radius:10px;padding:8px 10px;font-variant-numeric:tabular-nums;-webkit-user-select:text;user-select:text}
+.kins em{font-style:normal;color:var(--acc);font-weight:600}
+.kfoot{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ebody.kmode .strip,.ebody.kmode .dock,.ebody.kmode .fit{display:none!important}
+body.kmode .toast{bottom:calc(var(--sab) + 260px)!important}
 /* 설정 패널: 좁은 화면에서는 아래 시트 */
 #panel{position:fixed;left:0;right:0;bottom:0;max-height:84%;background:var(--panel);border-radius:18px 18px 0 0;transform:translateY(105%);transition:transform .25s;display:flex;flex-direction:column;box-shadow:0 -6px 30px rgba(0,0,0,.18);z-index:30}
 #panel.open{transform:none}
@@ -210,6 +222,11 @@ details .grp,details .chk,details .chkrow{margin-top:10px}
         <div class="dock" id="dock"></div>
         <button class="edgetab" id="edgetab">‹ 패널 펼치기</button>
         <button class="fit" id="fit">화면 맞춤</button>
+        <div class="kbar" id="kbar" hidden>
+          <div class="krow"><button class="btn" id="kPrev">◀ 이전 단</button><div class="kinfo"><b id="kRow"></b><span id="kSub"></span></div><button class="btn pri" id="kNext">다음 단 ▶</button></div>
+          <div class="kins" id="kIns"></div>
+          <div class="kfoot"><span class="note">도안의 단을 탭하면 그 단으로 갑니다</span><button class="btn ghost sm" id="kReset">1단부터 다시</button></div>
+        </div>
       </div>
       <div class="strip" id="strip"></div>
       <nav class="bar" id="bar"></nav>
@@ -224,6 +241,8 @@ details .grp,details .chk,details .chkrow{margin-top:10px}
           <div class="picks" id="panelColors"></div>
           <h4>기호 <span class="note">색 위에 함께 찍기</span></h4>
           <div class="picks" id="panelSyms"></div>
+          <h4>이 도안의 범례 <span class="note">저장할 때 PNG와 Excel에 함께 들어갑니다</span></h4>
+          <div class="legend" id="legend"></div>
           <div class="grp"><span class="lab"><span>뜨는 방식 <button class="info" data-info="knitMode" aria-label="설명 보기">?</button></span></span><div class="seg" id="knitMode"><button data-m="flat" aria-pressed="true">평면뜨기</button><button data-m="round" aria-pressed="false">원통뜨기</button></div></div>
           <div class="hr"></div>
         </div>
@@ -232,9 +251,17 @@ details .grp,details .chk,details .chkrow{margin-top:10px}
           <h4>이미지 변환</h4>
           <div class="two"><button class="btn sm" id="sUndo" disabled>설정 되돌리기</button><button class="btn sm" id="sReset">세부 조정 기본값</button></div>
           <p class="note" style="margin-top:-6px">설정을 되돌리면 그 설정일 때 고친 칸도 함께 돌아옵니다.</p>
-          <div class="grp"><span class="lab"><span id="nLab">가로 칸수</span> <output id="Nout"></output></span>
+          <div class="grp"><span class="lab"><span>도안 크기 <button class="info" data-info="canvas" aria-label="설명 보기">?</button></span><output id="szOut"></output></span>
+            <span class="lab"><span id="nLab">가로 칸수</span><output id="Nout"></output></span>
             <div class="step"><button class="btn" id="Nm" aria-label="1 줄이기">−</button><input id="N" type="number" min="10" max="250" value="60" inputmode="numeric"><button class="btn" id="Np" aria-label="1 늘리기">+</button></div>
-            <input id="Nr" type="range" min="10" max="200" value="60" aria-label="가로 칸수 슬라이더"></div>
+            <input id="Nr" type="range" min="10" max="200" value="60" aria-label="가로 칸수 슬라이더">
+            <span class="lab"><span>세로 단수 (0 = 그림에 맞춰 자동)</span></span><input id="rowsFix" type="number" min="0" max="500" value="0" inputmode="numeric"></div>
+          <div class="grp"><span class="lab"><span>그림 크기 <button class="info" data-info="picW" aria-label="설명 보기">?</button></span><output id="picOut"></output></span>
+            <div class="step4"><button class="btn" id="picM" aria-label="그림 1칸 줄이기">−</button><input id="picW" type="number" min="0" max="400" value="0" inputmode="numeric" aria-label="그림 가로 칸수 (0 = 자동)"><button class="btn" id="picP" aria-label="그림 1칸 늘리기">+</button><button class="btn" id="picAuto">자동</button></div>
+            <input id="picR" type="range" min="3" max="250" value="50" aria-label="그림 크기 슬라이더"></div>
+          <div class="grp"><span class="lab"><span>그림 위치 <button class="info" data-info="pos" aria-label="설명 보기">?</button></span><output id="posOut"></output></span>
+            <div class="posb"><button class="btn" id="offL" aria-label="왼쪽으로 1칸">←</button><button class="btn" id="offU" aria-label="위로 1칸">↑</button><button class="btn" id="offD" aria-label="아래로 1칸">↓</button><button class="btn" id="offR" aria-label="오른쪽으로 1칸">→</button><button class="btn" id="offC">가운데로</button></div>
+            <input id="offX" type="hidden" value="0"><input id="offY" type="hidden" value="0"></div>
           <div data-k="filet" class="sec">
             <div class="grp"><span class="lab"><span>표현 방식 <button class="info" data-info="fmode" aria-label="설명 보기">?</button></span></span><div class="seg" id="fMode"><button data-m="line" aria-pressed="true">윤곽선</button><button data-m="fill" aria-pressed="false">면 채움</button></div>
               <p class="note">선으로 그린 그림은 윤곽선, 사진이나 실루엣은 면 채움이 잘 맞습니다.</p></div>
@@ -259,7 +286,6 @@ details .grp,details .chk,details .chkrow{margin-top:10px}
             </div>
             <div class="grp"><span class="lab">작은 점 지우기 <output id="islandOut"></output></span><input id="island" type="range" min="0" max="6" value="0"></div>
             <div class="grp"><span class="lab"><span>여백 <button class="info" data-info="mg" aria-label="설명 보기">?</button></span></span><select id="mg"><option value="-1">자동</option><option value="0">0칸</option><option value="1">1칸</option><option value="2">2칸</option><option value="3">3칸</option><option value="4">4칸</option></select></div>
-            <div class="grp"><span class="lab"><span>세로 단수 고정 (0 = 자동) <button class="info" data-info="rowsFix" aria-label="설명 보기">?</button></span></span><input id="rowsFix" type="number" min="0" max="500" value="0" inputmode="numeric"></div>
           </details>
           <div class="hr"></div>
         </div>
