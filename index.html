@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>뜨개 도안</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="뜨개 도안">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f4f1f2">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+/* VOICE: 손에 쥐고 쓰는 차분한 작업 도구
+   IDEA: 작업대 위에 펼친 방안지, 펜슬과 손가락으로 칸을 칠함
+   PICTURE: 화면 가득한 도안, 위와 왼쪽에 고정된 번호 자
+   COLOUR and TYPE: 흰 종이, 먹색, 라즈베리 실 색 하나 / 시스템 한글 서체
+   LAYOUT: 좁은 화면은 아래 툴바와 시트, 아이패드 가로는 왼쪽 도구 막대 + 도안 + 접히는 오른쪽 패널 */
+:root{--bg:#f4f1f2;--panel:#fff;--ink:#1d2125;--mute:#646b73;--line:#e1dcdf;--acc:#c2255c;--accbg:#fbe7ee;--ok:#2f9e5f;--sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom);--sal:env(safe-area-inset-left);--sar:env(safe-area-inset-right)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;-webkit-user-select:none;user-select:none;overscroll-behavior:none;touch-action:manipulation}
+input,select,textarea{-webkit-user-select:text;user-select:text}
+button{font:inherit;color:inherit}
+.view{position:fixed;inset:0;display:flex;flex-direction:column;padding:var(--sat) var(--sar) 0 var(--sal)}
+.btn{font-size:15px;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:0 12px;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;text-align:center}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.btn.ghost{border:0;background:none;color:var(--acc);font-weight:600}
+.btn.danger{color:#b3261e}
+.btn:disabled{opacity:.4}
+.btn.sm{min-height:38px;font-size:14px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+input[type=range]{width:100%;accent-color:var(--acc);height:30px}
+input[type=number],input[type=text],input[type=email],input[type=password],select{font:inherit;font-size:16px;min-height:46px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink);width:100%}
+.lab{font-size:14px;color:var(--mute);display:flex;justify-content:space-between;gap:8px;align-items:center}
+.lab output,.lab b{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
+.note{font-size:13px;color:var(--mute);margin:0}
+.grp{display:grid;gap:7px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;background:var(--bg);padding:4px;border-radius:12px}
+.seg button{border:0;background:none;font-size:15px;min-height:40px;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;cursor:pointer}
+.seg button small{font-size:11px;color:var(--mute)}
+.seg button[aria-pressed=true]{background:#fff;color:var(--acc);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.chk{display:flex;gap:10px;align-items:center;font-size:15px;min-height:40px}
+.chk input{width:22px;height:22px;accent-color:var(--acc)}
+.chkrow{display:flex;align-items:center;gap:8px}
+.info{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;margin:-4px 0 -4px 4px;border-radius:50%;border:1.5px solid var(--acc);background:#fff;color:var(--acc);font-size:13px;font-weight:700;line-height:1;vertical-align:middle;cursor:pointer;padding:0;position:relative}
+.info::after{content:"";position:absolute;inset:-10px}
+.exs{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.exs figure{margin:0;display:grid;gap:4px;justify-items:center;text-align:center;font-size:13px;color:var(--mute)}
+.exs img{border:1px solid var(--line);border-radius:8px;background:#fff;image-rendering:pixelated}
+.ibody{display:grid;gap:8px;font-size:15px;line-height:1.55}
+.ibody p{margin:0}.ibody ul{margin:0;padding-left:18px;display:grid;gap:4px}
+.step{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;gap:6px}
+.step input{text-align:center}
+.sync{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--mute);white-space:nowrap}
+.sync i{width:8px;height:8px;border-radius:50%;background:#b8bdc2;display:inline-block}
+.sync.idle{color:#2f7d4f}.sync.idle i{background:var(--ok)}
+.sync.syncing i{background:#e0a526}.sync.error{color:#b3261e}.sync.error i{background:#d33}
+.toast{position:fixed;left:50%;bottom:calc(var(--sab) + 92px);transform:translate(-50%,10px);max-width:min(560px,calc(100% - 24px));background:rgba(29,33,37,.94);color:#fff;font-size:14px;padding:10px 14px;border-radius:12px;opacity:0;transition:.25s;pointer-events:none;z-index:60}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+/* 로그인 */
+#login{align-items:center;justify-content:center;padding:24px}
+#login .box{width:min(380px,100%);display:grid;gap:12px}
+#login img{width:84px;height:84px;border-radius:20px;margin:0 auto}
+#login h1{text-align:center;font-size:25px;margin:4px 0 0}
+.err{color:#b3261e;font-size:14px;min-height:20px;margin:0}
+/* 목록 */
+.lhead{display:flex;align-items:center;gap:10px;padding:10px 16px 6px}
+.lhead h1{font-size:27px;margin:0;flex:1}
+.avatar{width:34px;height:34px;border-radius:50%;background:#e6dde1;border:0;color:var(--acc);font-weight:700;cursor:pointer}
+.filter{padding:4px 16px 10px;max-width:520px}
+.cards{flex:1;overflow-y:auto;padding:4px 16px calc(var(--sab) + 100px);display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;align-content:start;-webkit-overflow-scrolling:touch}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;position:relative;cursor:pointer}
+.card img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;background:#f6f7f8}
+.card .meta{padding:8px 10px 10px}
+.card .nm{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:26px}
+.card .sm{font-size:12.5px;color:var(--mute)}
+.card .more{position:absolute;right:4px;bottom:28px;border:0;background:none;font-size:20px;width:36px;height:36px;color:var(--mute);cursor:pointer}
+.badge{display:inline-block;font-size:11px;padding:1px 7px;border-radius:99px;background:var(--accbg);color:var(--acc);font-weight:600;margin-right:4px}
+.badge.k{background:#e6ebf7;color:#2b3a67}
+.empty{grid-column:1/-1;text-align:center;color:var(--mute);padding:60px 20px}
+.fab{position:fixed;right:calc(var(--sar) + 18px);bottom:calc(var(--sab) + 22px);background:var(--acc);color:#fff;border:0;border-radius:16px;padding:14px 20px;font-weight:600;font-size:16px;box-shadow:0 6px 16px rgba(194,37,92,.35);cursor:pointer;z-index:5}
+/* 편집 */
+.etop{display:flex;align-items:center;gap:10px;padding:6px 12px 8px}
+.back{border:0;background:none;color:var(--acc);font-size:30px;line-height:1;width:34px;height:40px;cursor:pointer}
+.etop h2{font-size:19px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.chip{font-size:12.5px;color:var(--mute);text-align:right;line-height:1.3;border:0;background:none;cursor:pointer;padding:2px 0}
+.chip b{color:var(--ink)}
+.ebody{flex:1;display:flex;min-height:0}
+.emain{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
+.stage{flex:1;margin:0 8px;border-radius:14px;overflow:hidden;background:#eceef0;border:1px solid var(--line);position:relative;min-height:0}
+#view{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.pill{position:absolute;left:50%;top:30px;transform:translateX(-50%);background:var(--acc);color:#fff;font-size:12.5px;padding:5px 12px;border-radius:99px;white-space:nowrap;pointer-events:none;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.fit{position:absolute;right:10px;bottom:10px;min-height:38px;padding:0 12px;border-radius:10px;border:1px solid #d6d9dd;background:rgba(255,255,255,.94);color:#1d2125;font-size:14px;cursor:pointer}
+.tb{appearance:none;border:0;background:none;color:var(--ink);font-size:11px;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:52px;justify-content:center;border-radius:12px;padding:4px 2px;cursor:pointer}
+.tb svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tb[aria-pressed=true]{color:var(--acc);background:var(--accbg)}
+.tb:disabled{opacity:.35}
+.bar{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:6px 4px calc(var(--sab) + 6px)}
+.rail{display:none}
+.strip{display:flex;gap:8px;align-items:center;padding:8px 12px 0;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.strip::-webkit-scrollbar{display:none}
+.sw{flex:none;width:42px;height:42px;border-radius:12px;border:1px solid rgba(0,0,0,.14);display:flex;align-items:flex-end;justify-content:flex-end;padding:3px 5px;font-size:11px;font-weight:700;cursor:pointer;position:relative}
+.sw[aria-pressed=true]{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--acc)}
+.sw.add{background:#fff;border:1px dashed #b9b3b6;align-items:center;justify-content:center;font-size:22px;color:#8a8f95;font-weight:400}
+.vsep{flex:none;width:1px;height:34px;background:var(--line);margin:0 2px}
+.sy{flex:none;width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.sy canvas{width:28px;height:28px}
+.sy[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc);background:#fff8fa}
+.dock{display:none}
+/* 설정 패널: 좁은 화면에서는 아래 시트 */
+#panel{position:fixed;left:0;right:0;bottom:0;max-height:84%;background:var(--panel);border-radius:18px 18px 0 0;transform:translateY(105%);transition:transform .25s;display:flex;flex-direction:column;box-shadow:0 -6px 30px rgba(0,0,0,.18);z-index:30}
+#panel.open{transform:none}
+.phead{display:flex;justify-content:space-between;align-items:center;padding:14px 16px 8px;gap:8px}
+.phead h3{font-size:18px;margin:0}
+.pbody{overflow-y:auto;padding:4px 16px calc(var(--sab) + 18px);display:grid;gap:16px;-webkit-overflow-scrolling:touch}
+.sec{display:grid;gap:12px}
+.sec>h4{margin:0;font-size:15px;display:flex;justify-content:space-between;align-items:center}
+.hr{height:1px;background:var(--line)}
+.picks{display:flex;flex-wrap:wrap;gap:8px}
+.gl{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:14.5px;cursor:pointer}
+.gl[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.gl small{color:var(--mute);font-size:12.5px}
+.gl .x{border:0;background:none;color:var(--mute);font-size:18px;width:32px;height:32px;cursor:pointer}
+.res{background:var(--bg);border-radius:14px;padding:12px 14px;display:grid;gap:4px}
+.res .big{font-size:24px;font-weight:700}
+details summary{font-weight:600;min-height:40px;display:flex;align-items:center;cursor:pointer}
+details .grp,details .chk,details .chkrow{margin-top:10px}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.28);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
+.scrim.on{opacity:1;pointer-events:auto}
+.pscrim{position:fixed;inset:0;background:rgba(0,0,0,.28);opacity:0;pointer-events:none;transition:opacity .2s;z-index:29}
+.pscrim.on{opacity:1;pointer-events:auto}
+.modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100% - 28px));max-height:calc(100% - 40px);overflow-y:auto;background:var(--panel);border-radius:18px;padding:18px;box-shadow:0 10px 40px rgba(0,0,0,.25);display:grid;gap:14px;z-index:40}
+.modal h3{margin:0;font-size:18px;display:flex;justify-content:space-between;align-items:center}
+.opt{display:flex;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:14px;background:#fff;cursor:pointer;text-align:left;width:100%}
+.opt .ic{width:40px;height:40px;border-radius:10px;background:var(--accbg);color:var(--acc);display:flex;align-items:center;justify-content:center;flex:none}
+.opt .ic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.opt b{font-size:15px;display:block}.opt span{font-size:12.5px;color:var(--mute)}
+.kind{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kind button{border:1px solid var(--line);border-radius:14px;padding:12px;background:#fff;text-align:left;cursor:pointer}
+.kind button[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc);background:#fff8fa}
+.kind b{display:block;font-size:15px}.kind span{font-size:12px;color:var(--mute)}
+.stp{display:grid;grid-template-columns:72px 1fr 1fr;gap:6px;align-items:center;font-size:14px}
+/* 도안 이미지 불러오기 */
+#importView .ibox{flex:1;margin:0 8px;border-radius:14px;overflow:hidden;background:#2a2c30;position:relative;min-height:0}
+#icv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.banner{margin:0 12px 8px;padding:10px 12px;border-radius:12px;background:#e8f5ec;color:#1f5f3a;font-size:14px}
+.banner.warn{background:#fff4e0;color:#7a4b00}
+.ifoot{padding:10px 12px calc(var(--sab) + 12px);display:grid;gap:10px;max-width:720px;width:100%;margin:0 auto}
+/* 아이패드 가로: 왼쪽 도구 막대 + 오른쪽 패널 */
+@media (min-width:900px) and (min-aspect-ratio:1/1){
+  .bar{display:none}
+  .stage{margin:0 12px 14px 12px}
+  .rail{display:flex;flex-direction:column;gap:6px;padding:8px;background:#fff;border-radius:14px;border:1px solid var(--line);position:absolute;left:46px;top:50%;transform:translateY(-50%);box-shadow:0 2px 10px rgba(0,0,0,.08);z-index:3}
+  .rail .tb{width:56px;min-height:50px;font-size:10.5px}
+  .strip{display:none}
+  #panel{position:relative;transform:none;transition:none;width:360px;flex:none;max-height:none;border-radius:0;box-shadow:none;border-left:1px solid var(--line);left:auto;right:auto;bottom:auto;z-index:1}
+  #panel .pclose{display:none}
+  #panel .pfold{display:inline-flex}
+  .ebody.collapsed #panel{display:none}
+  .ebody.collapsed .dock.knit{display:flex}
+  .dock{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 6px 24px rgba(0,0,0,.12);align-items:center;gap:8px;padding:8px 10px;max-width:calc(100% - 180px);overflow-x:auto;z-index:3}
+  .edgetab{display:none}
+  .ebody.collapsed .edgetab{display:block;position:absolute;right:0;top:50%;transform:translateY(-50%);background:#fff;border:1px solid var(--line);border-right:0;border-radius:12px 0 0 12px;padding:12px 8px;font-size:13px;color:var(--acc);font-weight:600;writing-mode:vertical-rl;box-shadow:-2px 2px 10px rgba(0,0,0,.08);cursor:pointer;z-index:3}
+  .pscrim{display:none}
+  .toast{bottom:calc(var(--sab) + 30px)}
+  .narrow-only{display:none!important}
+}
+@media not all and (min-width:900px) and (min-aspect-ratio:1/1){ .pfold,.edgetab,.wide-only{display:none!important} }
+</style>
+</head>
+<body>
+
+<!-- 로그인 -->
+<section class="view" id="login" hidden>
+  <div class="box">
+    <img src="icon-180.png" alt="">
+    <h1>뜨개 도안</h1>
+    <p class="note" style="text-align:center">방안뜨기와 대바늘 도안을 만들고 고칩니다.<br>로그인하면 아이폰과 아이패드의 작업이 자동으로 동기화됩니다.</p>
+    <input id="lgEmail" type="email" placeholder="이메일" autocomplete="username" inputmode="email">
+    <input id="lgPw" type="password" placeholder="비밀번호 (6자 이상)" autocomplete="current-password">
+    <p class="err" id="lgErr"></p>
+    <button class="btn pri" id="lgIn">로그인</button>
+    <div class="two"><button class="btn ghost" id="lgUp">계정 만들기</button><button class="btn ghost" id="lgReset">비밀번호 찾기</button></div>
+    <button class="btn" id="lgSkip">로그인 없이 쓰기</button>
+    <p class="note" style="text-align:center">로그인하지 않으면 이 기기에만 저장됩니다. 나중에 로그인하면 그동안의 작업을 올립니다.</p>
+  </div>
+</section>
+
+<!-- 작업 목록 -->
+<section class="view" id="list" hidden>
+  <div class="lhead"><h1>내 도안</h1><span class="sync" id="lSync"></span><button class="avatar" id="acct" aria-label="계정">·</button></div>
+  <div class="filter"><div class="seg" id="lFilter"><button data-f="all" aria-pressed="true">전체</button><button data-f="filet" aria-pressed="false">방안뜨기</button><button data-f="knit" aria-pressed="false">대바늘</button></div></div>
+  <div class="cards" id="cards"></div>
+  <button class="fab" id="newBtn">＋ 새 도안</button>
+</section>
+
+<!-- 편집 -->
+<section class="view" id="editor" hidden>
+  <div class="etop"><button class="back" id="eBack" aria-label="목록으로">‹</button><h2 id="eName"></h2><button class="chip" id="eChip"></button></div>
+  <div class="ebody" id="ebody">
+    <div class="emain">
+      <div class="stage" id="stage">
+        <canvas id="view"></canvas>
+        <div class="pill" id="pill" hidden></div>
+        <div class="rail" id="rail"></div>
+        <div class="dock" id="dock"></div>
+        <button class="edgetab" id="edgetab">‹ 패널 펼치기</button>
+        <button class="fit" id="fit">화면 맞춤</button>
+      </div>
+      <div class="strip" id="strip"></div>
+      <nav class="bar" id="bar"></nav>
+    </div>
+    <div class="pscrim" id="pscrim"></div>
+    <aside id="panel">
+      <div class="phead"><h3 id="pTitle">설정</h3><button class="btn sm pfold" id="pFold">접기 ›</button><button class="btn ghost pclose" id="pClose">완료</button></div>
+      <div class="pbody" id="pbody">
+        <!-- 대바늘: 색과 기호 -->
+        <div class="sec" id="secPick" hidden>
+          <h4>색 <button class="btn ghost sm" id="addColor">＋ 색 추가</button></h4>
+          <div class="picks" id="panelColors"></div>
+          <h4>기호 <span class="note">색 위에 함께 찍기</span></h4>
+          <div class="picks" id="panelSyms"></div>
+          <div class="grp"><span class="lab"><span>뜨는 방식 <button class="info" data-info="knitMode" aria-label="설명 보기">?</button></span></span><div class="seg" id="knitMode"><button data-m="flat" aria-pressed="true">평면뜨기</button><button data-m="round" aria-pressed="false">원통뜨기</button></div></div>
+          <div class="hr"></div>
+        </div>
+        <!-- 이미지로 만든 도안: 변환 설정 -->
+        <div class="sec" id="secConv" hidden>
+          <h4>이미지 변환</h4>
+          <div class="two"><button class="btn sm" id="sUndo" disabled>설정 되돌리기</button><button class="btn sm" id="sReset">세부 조정 기본값</button></div>
+          <p class="note" style="margin-top:-6px">설정을 되돌리면 그 설정일 때 고친 칸도 함께 돌아옵니다.</p>
+          <div class="grp"><span class="lab"><span id="nLab">가로 칸수</span> <output id="Nout"></output></span>
+            <div class="step"><button class="btn" id="Nm" aria-label="1 줄이기">−</button><input id="N" type="number" min="10" max="250" value="60" inputmode="numeric"><button class="btn" id="Np" aria-label="1 늘리기">+</button></div>
+            <input id="Nr" type="range" min="10" max="200" value="60" aria-label="가로 칸수 슬라이더"></div>
+          <div data-k="filet" class="sec">
+            <div class="grp"><span class="lab"><span>표현 방식 <button class="info" data-info="fmode" aria-label="설명 보기">?</button></span></span><div class="seg" id="fMode"><button data-m="line" aria-pressed="true">윤곽선</button><button data-m="fill" aria-pressed="false">면 채움</button></div>
+              <p class="note">선으로 그린 그림은 윤곽선, 사진이나 실루엣은 면 채움이 잘 맞습니다.</p></div>
+            <div class="grp"><span class="lab"><span>선으로 볼 어두운 정도 <button class="info" data-info="dark" aria-label="설명 보기">?</button></span><output id="darkOut"></output></span><input id="dark" type="range" min="40" max="235" value="150"></div>
+            <div class="grp" id="gLstr"><span class="lab"><span>칸 판정 강도 <button class="info" data-info="lstr" aria-label="설명 보기">?</button></span><output id="lstrOut"></output></span><input id="lstr" type="range" min="10" max="80" value="35">
+              <p class="note">높이면 선이 가늘고 깔끔해지고, 낮추면 더 많은 칸이 메워집니다. 끊긴 선은 자동으로 다시 잇습니다.</p></div>
+            <div class="grp" id="gCov" hidden><span class="lab"><span>면 채움 기준 <button class="info" data-info="cov" aria-label="설명 보기">?</button></span><output id="covOut"></output></span><input id="cov" type="range" min="20" max="80" value="50"></div>
+          </div>
+          <div data-k="knit" class="sec">
+            <div class="grp"><span class="lab">색 수 <output id="kOut"></output></span><input id="kc" type="range" min="2" max="8" value="4"></div>
+            <p class="note">2색으로 하면 더블니팅 도안으로 바로 쓸 수 있습니다.</p>
+          </div>
+          <details>
+            <summary>세부 조정</summary>
+            <div data-k="filet">
+              <div class="chkrow"><label class="chk"><input id="contrast" type="checkbox" checked> 연한 색 선도 찾기</label><button class="info" data-info="contrast" aria-label="설명 보기">?</button></div>
+              <div class="grp"><span class="lab"><span>연한 선 민감도 <button class="info" data-info="contrast" aria-label="설명 보기">?</button></span><output id="cdelOut"></output></span><input id="cdel" type="range" min="10" max="90" value="60"></div>
+              <div class="grp"><span class="lab"><span>선 두께 <button class="info" data-info="lw" aria-label="설명 보기">?</button></span></span><select id="lw"><option value="1">1칸</option><option value="2">2칸</option></select></div>
+              <div class="chkrow"><label class="chk"><input id="c4" type="checkbox" checked> 대각선을 계단형으로 잇기</label><button class="info" data-info="c4" aria-label="설명 보기">?</button></div>
+              <div class="chkrow"><label class="chk"><input id="carve" type="checkbox" checked> 면 안의 선은 빈칸으로 (면 채움)</label><button class="info" data-info="carve" aria-label="설명 보기">?</button></div>
+              <div class="chkrow"><label class="chk"><input id="inv" type="checkbox"> 메움칸과 빈칸 반전</label><button class="info" data-info="inv" aria-label="설명 보기">?</button></div>
+            </div>
+            <div class="grp"><span class="lab">작은 점 지우기 <output id="islandOut"></output></span><input id="island" type="range" min="0" max="6" value="0"></div>
+            <div class="grp"><span class="lab"><span>여백 <button class="info" data-info="mg" aria-label="설명 보기">?</button></span></span><select id="mg"><option value="-1">자동</option><option value="0">0칸</option><option value="1">1칸</option><option value="2">2칸</option><option value="3">3칸</option><option value="4">4칸</option></select></div>
+            <div class="grp"><span class="lab"><span>세로 단수 고정 (0 = 자동) <button class="info" data-info="rowsFix" aria-label="설명 보기">?</button></span></span><input id="rowsFix" type="number" min="0" max="500" value="0" inputmode="numeric"></div>
+          </details>
+          <div class="hr"></div>
+        </div>
+        <!-- 공통 -->
+        <div class="sec">
+          <h4>게이지와 크기 <button class="btn ghost sm" id="openGauge">바꾸기</button></h4>
+          <div class="gl" id="gaugeNow" style="cursor:default"></div>
+        </div>
+        <div class="sec">
+          <div class="chkrow"><label class="chk"><input id="penOnly" type="checkbox"> 펜슬로만 칠하기</label><button class="info" data-info="penOnly" aria-label="설명 보기">?</button></div>
+        </div>
+        <div class="sec" id="secDir" hidden>
+          <div class="grp"><span class="lab"><span>1단 시작 방향 <button class="info" data-info="dir" aria-label="설명 보기">?</button></span></span><select id="dir"><option value="rl">오른쪽 → 왼쪽</option><option value="lr">왼쪽 → 오른쪽</option></select></div>
+        </div>
+        <div class="sec" id="secSrc" hidden>
+          <h4>원본 <button class="btn ghost sm" id="srcChange">바꾸기</button></h4>
+          <div style="display:flex;gap:10px;align-items:center"><img id="srcThumb" alt="원본" style="width:84px;height:58px;object-fit:contain;border:1px solid var(--line);border-radius:8px;background:#fff"><span class="note" id="srcName"></span></div>
+          <button class="btn sm" id="freeze">이미지 변환 끝내기 (칸 데이터로 고정)</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- 도안 이미지 불러오기 -->
+<section class="view" id="importView" hidden>
+  <div class="etop"><button class="back" id="iBack" aria-label="취소">‹</button><h2 id="iTitle">도안 이미지 불러오기</h2></div>
+  <div class="banner" id="iBanner"></div>
+  <div class="ibox"><canvas id="icv"></canvas></div>
+  <div class="ifoot">
+    <div class="two" id="iDims" hidden><div class="grp"><span class="lab" id="iColsLab">가로 칸수</span><input id="iCols" type="number" min="2" max="400" inputmode="numeric"></div><div class="grp"><span class="lab">세로 단수</span><input id="iRows" type="number" min="2" max="600" inputmode="numeric"></div></div>
+    <p class="note" id="iHint"></p>
+    <div class="three"><button class="btn" id="iRetry">다시 찾기</button><button class="btn" id="iManual">직접 맞추기</button><button class="btn pri" id="iApply">적용</button></div>
+  </div>
+</section>
+
+<div class="scrim" id="scrim"></div>
+<div class="modal" id="modal" hidden></div>
+<div class="toast" id="toast"></div>
+<input id="fileImg" type="file" accept="image/*" hidden>
+<input id="fileAny" type="file" accept=".xlsx,.csv,.png,image/png,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+
+<script src="firebase-config.js"></script>
+<script src="firebase-app-compat.js"></script>
+<script src="firebase-auth-compat.js"></script>
+<script src="firebase-firestore-compat.js"></script>
+<script src="core.js"></script>
+<script src="knit.js"></script>
+<script src="importer.js"></script>
+<script src="xlsx.js"></script>
+<script src="store.js"></script>
+<script src="sync.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

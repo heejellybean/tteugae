@@ -1,0 +1,17 @@
+{
+  "name": "뜨개 도안",
+  "short_name": "뜨개 도안",
+  "description": "방안뜨기와 대바늘 도안을 만들고 고쳐 Excel과 PNG로 저장합니다.",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4f1f2",
+  "theme_color": "#f4f1f2",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
