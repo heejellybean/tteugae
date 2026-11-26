@@ -248,6 +248,14 @@ function arrowLeft(dan) {
   if (kind() === 'knit') return st.work.mode === 'round' ? true : dan % 2 === 1;
   const odd = dan % 2 === 1; return st.work.dir === 'lr' ? !odd : odd;
 }
+// 원본 이미지의 일부를 그립니다. 도안이 이미지 밖까지 이어질 때(그림을 줄이거나 옮겼을 때)
+// 아이폰, 아이패드의 사파리는 이미지 밖을 가리키는 영역을 통째로 안 그리므로, 이미지 안쪽만 잘라 같은 비율로 그립니다.
+function drawClipped(ctx, img, sx, sy, sw, sh, dx, dy, dw, dh) {
+  const W = img.width, H = img.height, kx = dw / sw, ky = dh / sh;
+  const ax = Math.max(0, sx), ay = Math.max(0, sy), bx = Math.min(W, sx + sw), by = Math.min(H, sy + sh);
+  if (bx <= ax || by <= ay) return;
+  ctx.drawImage(img, ax, ay, bx - ax, by - ay, dx + (ax - sx) * kx, dy + (ay - sy) * ky, (bx - ax) * kx, (by - ay) * ky);
+}
 function paintCells(ctx, x0, y0, cs, c0, c1, r0, r1, alpha) {
   const { cols } = st.res, g = st.grid, k = kind() === 'knit', pal = k ? st.work.palette.map(p => p.hex) : null;
   for (let r = r0; r < r1; r++) for (let c = c0; c < c1; c++) {
@@ -291,7 +299,7 @@ function drawView() {
   ctx.save(); ctx.beginPath(); ctx.rect(RL, RT, w - RL, h - RT); ctx.clip();
   ctx.fillStyle = '#fff'; ctx.fillRect(x0, y0, cols * cs, rows * cs);
   const ov = st.overlay && st.srcCanvas && st.res.geom;
-  if (ov) { const { ox, oy, cw, ch } = st.res.geom; ctx.globalAlpha = 0.35; ctx.drawImage(st.srcCanvas, ox, oy, cols * cw, rows * ch, x0, y0, cols * cs, rows * cs); ctx.globalAlpha = 1; }
+  if (ov) { const { ox, oy, cw, ch } = st.res.geom; ctx.globalAlpha = 0.35; drawClipped(ctx, st.srcCanvas, ox, oy, cols * cw, rows * ch, x0, y0, cols * cs, rows * cs); ctx.globalAlpha = 1; }
   const c0 = Math.max(0, Math.floor((RL - x0) / cs)), c1 = Math.min(cols, Math.ceil((w - x0) / cs));
   const r0 = Math.max(0, Math.floor((RT - y0) / cs)), r1 = Math.min(rows, Math.ceil((h - y0) / cs));
   paintCells(ctx, x0, y0, cs, c0, c1, r0, r1, ov ? 0.7 : 1);
