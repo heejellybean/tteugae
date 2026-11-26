@@ -122,6 +122,8 @@ input[type=number],input[type=text],input[type=email],input[type=password],selec
 .kins em{font-style:normal;color:var(--acc);font-weight:600}
 .kfoot{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .ebody.kmode .strip,.ebody.kmode .dock,.ebody.kmode .fit{display:none!important}
+#secConv.locked>.grp,#secConv.locked>[data-k],#secConv.locked>details,#secConv.locked #sReset{opacity:.4;pointer-events:none}
+.lockmsg{background:var(--bg);border-radius:10px;padding:8px 10px;color:var(--ink)}
 body.kmode .toast{bottom:calc(var(--sab) + 260px)!important}
 /* 설정 패널: 좁은 화면에서는 아래 시트 */
 #panel{position:fixed;left:0;right:0;bottom:0;max-height:84%;background:var(--panel);border-radius:18px 18px 0 0;transform:translateY(105%);transition:transform .25s;display:flex;flex-direction:column;box-shadow:0 -6px 30px rgba(0,0,0,.18);z-index:30}
@@ -249,6 +251,7 @@ details .grp,details .chk,details .chkrow{margin-top:10px}
         <!-- 이미지로 만든 도안: 변환 설정 -->
         <div class="sec" id="secConv" hidden>
           <h4>이미지 변환</h4>
+          <p class="note lockmsg" id="convLockNote" hidden>도안 고정 중이라 이 설정은 잠겨 있어요. 아래 "그림 크기와 위치"만 바꿀 수 있어요.</p>
           <div class="two"><button class="btn sm" id="sUndo" disabled>설정 되돌리기</button><button class="btn sm" id="sReset">세부 조정 기본값</button></div>
           <p class="note" style="margin-top:-6px">설정을 되돌리면 그 설정일 때 고친 칸도 함께 돌아옵니다.</p>
           <div class="grp"><span class="lab"><span>시작 도안 <button class="info" data-info="trace" aria-label="설명 보기">?</button></span></span>
@@ -260,12 +263,6 @@ details .grp,details .chk,details .chkrow{margin-top:10px}
             <div class="step"><button class="btn" id="Nm" aria-label="1 줄이기">−</button><input id="N" type="number" min="10" max="250" value="60" inputmode="numeric"><button class="btn" id="Np" aria-label="1 늘리기">+</button></div>
             <input id="Nr" type="range" min="10" max="200" value="60" aria-label="가로 칸수 슬라이더">
             <span class="lab"><span>세로 단수 (0 = 그림에 맞춰 자동)</span></span><input id="rowsFix" type="number" min="0" max="500" value="0" inputmode="numeric"></div>
-          <div class="grp"><span class="lab"><span>그림 크기 <button class="info" data-info="picW" aria-label="설명 보기">?</button></span><output id="picOut"></output></span>
-            <div class="step4"><button class="btn" id="picM" aria-label="그림 1칸 줄이기">−</button><input id="picW" type="number" min="0" max="400" value="0" inputmode="numeric" aria-label="그림 가로 칸수 (0 = 자동)"><button class="btn" id="picP" aria-label="그림 1칸 늘리기">+</button><button class="btn" id="picAuto">자동</button></div>
-            <input id="picR" type="range" min="3" max="250" value="50" aria-label="그림 크기 슬라이더"></div>
-          <div class="grp"><span class="lab"><span>그림 위치 <button class="info" data-info="pos" aria-label="설명 보기">?</button></span><output id="posOut"></output></span>
-            <div class="posb"><button class="btn" id="offL" aria-label="왼쪽으로 1칸">←</button><button class="btn" id="offU" aria-label="위로 1칸">↑</button><button class="btn" id="offD" aria-label="아래로 1칸">↓</button><button class="btn" id="offR" aria-label="오른쪽으로 1칸">→</button><button class="btn" id="offC">가운데로</button></div>
-            <input id="offX" type="hidden" value="0"><input id="offY" type="hidden" value="0"></div>
           <div data-k="filet" class="sec" id="convFilet">
             <div class="grp"><span class="lab"><span>표현 방식 <button class="info" data-info="fmode" aria-label="설명 보기">?</button></span></span><div class="seg" id="fMode"><button data-m="line" aria-pressed="true">윤곽선</button><button data-m="fill" aria-pressed="false">면 채움</button></div>
               <p class="note">선으로 그린 그림은 윤곽선, 사진이나 실루엣은 면 채움이 잘 맞습니다.</p></div>
@@ -291,6 +288,19 @@ details .grp,details .chk,details .chkrow{margin-top:10px}
             <div class="grp"><span class="lab">작은 점 지우기 <output id="islandOut"></output></span><input id="island" type="range" min="0" max="6" value="0"></div>
             <div class="grp"><span class="lab"><span>여백 <button class="info" data-info="mg" aria-label="설명 보기">?</button></span></span><select id="mg"><option value="-1">자동</option><option value="0">0칸</option><option value="1">1칸</option><option value="2">2칸</option><option value="3">3칸</option><option value="4">4칸</option></select></div>
           </details>
+          <div class="hr"></div>
+        </div>
+        <!-- 이미지로 만든 도안: 그림 크기와 위치 -->
+        <div class="sec" id="secPic" hidden>
+          <h4>그림 크기와 위치</h4>
+          <div class="chkrow"><label class="chk"><input id="lockChart" type="checkbox"> 도안 고정</label><button class="info" data-info="lock" aria-label="설명 보기">?</button></div>
+          <p class="note" style="margin-top:-6px">켜면 그려 둔 칸은 그대로 두고 그림만 움직이거나 크기를 바꿉니다.</p>
+          <div class="grp"><span class="lab"><span>그림 크기 <button class="info" data-info="picW" aria-label="설명 보기">?</button></span><output id="picOut"></output></span>
+            <div class="step4"><button class="btn" id="picM" aria-label="그림 1칸 줄이기">−</button><input id="picW" type="number" min="0" max="400" value="0" inputmode="numeric" aria-label="그림 가로 칸수 (0 = 자동)"><button class="btn" id="picP" aria-label="그림 1칸 늘리기">+</button><button class="btn" id="picAuto">자동</button></div>
+            <input id="picR" type="range" min="3" max="250" value="50" aria-label="그림 크기 슬라이더"></div>
+          <div class="grp"><span class="lab"><span>그림 위치 <button class="info" data-info="pos" aria-label="설명 보기">?</button></span><output id="posOut"></output></span>
+            <div class="posb"><button class="btn" id="offL" aria-label="왼쪽으로 1칸">←</button><button class="btn" id="offU" aria-label="위로 1칸">↑</button><button class="btn" id="offD" aria-label="아래로 1칸">↓</button><button class="btn" id="offR" aria-label="오른쪽으로 1칸">→</button><button class="btn" id="offC">가운데로</button></div>
+            <input id="offX" type="hidden" value="0"><input id="offY" type="hidden" value="0"></div>
           <div class="hr"></div>
         </div>
         <!-- 공통 -->

@@ -106,6 +106,36 @@ function applySnap(s) {
   $('#Nr').value = s.N; if (kind() === 'filet') st.fmode = s.fmode || 'line';
   modeUI(); traceUI(); labels();
 }
+// 도안 고정
+function lockUI() {
+  const on = !!(st.work && st.work.lock);
+  $('#lockChart').checked = on; $('#secConv').classList.toggle('locked', on); $('#convLockNote').hidden = !on;
+}
+function setLock(on) {
+  const w = st.work; if (!w || w.source !== 'image' || !st.raw || !!w.lock === on) return;
+  clearTimeout(timer);
+  if (on) {
+    // 세로 단수가 자동이면 지금 단수로 고정 (그림을 바꿔도 도안 크기가 그대로 있게)
+    if (!(+$('#rowsFix').value > 0)) { $('#rowsFix').value = st.raw.rows; st.lastSet = snap(); }
+    w.lock = { cols: st.raw.cols, rows: st.raw.rows, margin: st.raw.margin, key: st.key, grid: TStore.b64(st.raw.grid) };
+    st.lockGrid = Uint8Array.from(st.raw.grid);
+    if (st.srcCanvas) st.overlay = true;
+    toast('도안을 고정했습니다. 그림 크기와 위치를 바꿔도 칸은 그대로입니다.');
+  } else {
+    // 푸는 순간에는 화면의 도안이 그대로 남도록, 고정했던 칸을 고친 칸으로 옮겨 둡니다
+    const frozen = st.res.grid; w.lock = null; st.lockGrid = null;
+    const raw = computeRaw(), res = padded(raw);
+    if (res.grid.length === frozen.length) {
+      const nb = res.grid, bake = e => { const m = new Map(); for (let i = 0; i < nb.length; i++) { const v = e.has(i) ? e.get(i) : frozen[i]; if (v !== nb[i]) m.set(i, v); } return m; };
+      st.edits = bake(st.edits); st.undo = st.undo.map(u => ({ e: bake(u.e), s: u.s }));
+    }
+    st.raw = raw; syncPalette(raw); st.res = res; st.key = gkey(raw);
+    toast('도안 고정을 풀었습니다. 이제 그림을 바꾸면 도안도 다시 만들어집니다.');
+  }
+  lockUI(); syncToolState(); rebuildGrid(); labels(); afterChange();
+}
+$('#lockChart').addEventListener('change', e => setLock(e.target.checked));
+
 // 빈 도안: 그림은 밑그림으로만 깔고 칸은 비워 둡니다
 const isTrace = () => !!(st.work && st.work.source === 'image' && $('#trace').value === '1');
 const traceOp = () => st.prefs.traceOp != null ? st.prefs.traceOp : 0.55;
@@ -149,16 +179,19 @@ function computeRaw() {
   const w = st.work;
   if (w.source === 'image') {
     const o = convOpt(), C = w.kind === 'filet' ? FiletCore : FiletKnit;
-    const m = o.margin >= 0 ? o.margin : (w.kind === 'filet' ? (o.N >= 40 ? 2 : 1) : 0);
+    // 도안 고정: 칸은 고정한 그대로 두고 그림의 크기와 위치(겹쳐 보이는 자리)만 다시 계산
+    const lk = w.lock && st.lockGrid && st.lockGrid.length === w.lock.cols * w.lock.rows ? w.lock : null;
+    const m = lk ? lk.margin : o.margin >= 0 ? o.margin : (w.kind === 'filet' ? (o.N >= 40 ? 2 : 1) : 0);
+    const N = lk ? lk.cols : o.N, fixR = lk ? lk.rows : o.rows;
     const conv = pw => C.convert(st.src, Object.assign({}, o, { N: Math.max(3, pw), margin: 0, rows: 0 }));
-    let pic = conv(o.picW > 0 ? o.picW : o.N - 2 * m);
-    const R = o.rows > 0 ? o.rows : pic.rows + 2 * m;
+    let pic = conv(o.picW > 0 ? o.picW : N - 2 * m);
+    const R = fixR > 0 ? fixR : pic.rows + 2 * m;
     // 그림 크기가 자동이고 세로 단수를 정했으면, 세로에도 들어가도록 줄임
-    for (let t = 0; t < 4 && !(o.picW > 0) && o.rows > 0 && pic.rows > R - 2 * m && pic.cols > 3; t++) pic = conv(Math.floor(pic.cols * (R - 2 * m) / pic.rows) - (t ? 1 : 0));
-    const N = o.N, x0 = Math.floor((N - pic.cols) / 2) + o.offX, y0 = Math.floor((R - pic.rows) / 2) + o.offY, g = new Uint8Array(N * R);
-    if (!isTrace()) for (let r = 0; r < pic.rows; r++) { const tr = r + y0; if (tr < 0 || tr >= R) continue; for (let c = 0; c < pic.cols; c++) { const tc = c + x0; if (tc >= 0 && tc < N) g[tr * N + tc] = pic.grid[r * pic.cols + c]; } }
+    for (let t = 0; t < 4 && !(o.picW > 0) && fixR > 0 && pic.rows > R - 2 * m && pic.cols > 3; t++) pic = conv(Math.floor(pic.cols * (R - 2 * m) / pic.rows) - (t ? 1 : 0));
+    const x0 = Math.floor((N - pic.cols) / 2) + o.offX, y0 = Math.floor((R - pic.rows) / 2) + o.offY, g = lk ? Uint8Array.from(st.lockGrid) : new Uint8Array(N * R);
+    if (!lk && !isTrace()) for (let r = 0; r < pic.rows; r++) { const tr = r + y0; if (tr < 0 || tr >= R) continue; for (let c = 0; c < pic.cols; c++) { const tc = c + x0; if (tc >= 0 && tc < N) g[tr * N + tc] = pic.grid[r * pic.cols + c]; } }
     const geom = { ox: pic.geom.ox - x0 * pic.geom.cw, oy: pic.geom.oy - y0 * pic.geom.ch, cw: pic.geom.cw, ch: pic.geom.ch };
-    return { cols: N, rows: R, grid: g, geom, margin: m, palette: pic.palette, repaired: pic.repaired, picCols: pic.cols, picRows: pic.rows };
+    return { cols: N, rows: R, grid: g, geom, margin: m, palette: pic.palette, repaired: pic.repaired, picCols: pic.cols, picRows: pic.rows, lockKey: lk ? lk.key : null };
   }
   return { cols: w.base.cols, rows: w.base.rows, grid: w.base.grid, geom: null, margin: 0 };
 }
@@ -168,7 +201,7 @@ function padded(raw) {
   const geom = raw.geom ? Object.assign({}, raw.geom, { ox: raw.geom.ox - p.l * raw.geom.cw, oy: raw.geom.oy - p.t * raw.geom.ch }) : null;
   return { cols, rows, grid: g, geom, margin: raw.margin, repaired: raw.repaired };
 }
-const gkey = r => r.geom ? [r.cols, r.rows, r.margin, r.geom.ox.toFixed(2), r.geom.oy.toFixed(2), r.geom.cw.toFixed(4), r.geom.ch.toFixed(4)].join('|') : 'chart';
+const gkey = r => r.lockKey ? r.lockKey : r.geom ? [r.cols, r.rows, r.margin, r.geom.ox.toFixed(2), r.geom.oy.toFixed(2), r.geom.cw.toFixed(4), r.geom.ch.toFixed(4)].join('|') : 'chart';
 const toRaw = (m, cols) => [...m].map(([i, v]) => [Math.floor(i / cols) - st.pad.t, i % cols - st.pad.l, v]);
 function fromRaw(list, cols, rows) { const m = new Map(); for (const [rr, cc, v] of list || []) { const r = rr + st.pad.t, c = cc + st.pad.l; if (r >= 0 && r < rows && c >= 0 && c < cols) m.set(r * cols + c, v); } return m; }
 function rebuildGrid() {
@@ -617,7 +650,7 @@ function mergeColor(from, to) {
 function freeze(silent) {
   const w = st.work; if (w.source !== 'image') return;
   w.base = { cols: st.res.cols, rows: st.res.rows, grid: Uint8Array.from(st.grid) };
-  w.source = 'chart'; w.settings = undefined; w.key = undefined; w.stash = []; w.setHist = []; w.convK = undefined;
+  w.source = 'chart'; w.settings = undefined; w.key = undefined; w.stash = []; w.setHist = []; w.convK = undefined; w.lock = null; st.lockGrid = null;
   st.pad = { t: 0, b: 0, l: 0, r: 0 }; w.pad = st.pad; st.edits = new Map(); st.undo = []; st.stash = new Map(); st.setHist = []; st.key = 'chart';
   st.overlay = false; st.src = null; st.srcCanvas = null;
   store.blobDel(w.id).catch(() => {});
@@ -637,9 +670,9 @@ $('#edgetab').addEventListener('click', () => setCollapsed(false));
 function setupEditorUI() {
   const w = st.work, k = w.kind === 'knit', img = w.source === 'image';
   $('#eName').textContent = w.name;
-  $('#secPick').hidden = !k; $('#secConv').hidden = !img; $('#secSrc').hidden = !img; $('#secDir').hidden = k;
+  $('#secPick').hidden = !k; $('#secConv').hidden = !img; $('#secPic').hidden = !img; $('#secSrc').hidden = !img; $('#secDir').hidden = k;
   for (const el of $$('#secConv [data-k]')) el.hidden = el.dataset.k !== w.kind;
-  traceUI();
+  traceUI(); lockUI();
   $('#nLab').textContent = k ? '가로 코수' : '가로 칸수';
   $('#pTitle').textContent = k ? '색과 기호, 설정' : '설정';
   $('#dir').value = w.dir || 'rl';
@@ -674,7 +707,7 @@ $('#tMode').addEventListener('click', e => {
 $('#traceOp').addEventListener('input', () => { st.prefs.traceOp = +$('#traceOp').value / 100; savePrefs(); traceUI(); requestDraw(); });
 $('#dir').addEventListener('input', () => { st.work.dir = $('#dir').value; requestDraw(); persist(); });
 $('#penOnly').addEventListener('change', () => { st.prefs.penOnly = $('#penOnly').checked; savePrefs(); if (st.prefs.penOnly) st.editing = false; syncToolState(); refreshPill(); toast(st.prefs.penOnly ? '이제 펜슬로만 칠합니다. 손가락은 이동과 확대만 합니다.' : '손가락으로도 칠할 수 있습니다. "칠하기"를 켜고 쓰세요.'); });
-$('#sUndo').addEventListener('click', () => { const s = st.setHist.pop(); if (!s) return; clearTimeout(timer); const was = $('#trace').value; applySnap(s); if ($('#trace').value !== was) { st.overlay = isTrace(); syncToolState(); } st.lastSet = snap(); run(true); });
+$('#sUndo').addEventListener('click', () => { let s = st.setHist.pop(); if (!s) return; clearTimeout(timer); const was = $('#trace').value, lk = st.work.lock; if (lk) s = Object.assign({}, s, { N: String(lk.cols), rowsFix: String(lk.rows) }); applySnap(s); if ($('#trace').value !== was) { st.overlay = isTrace(); syncToolState(); } st.lastSet = snap(); run(true); });
 $('#sReset').addEventListener('click', () => { const d = Object.assign({}, DEFAULTS[kind()], { N: $('#N').value, rowsFix: $('#rowsFix').value, picW: $('#picW').value, offX: $('#offX').value, offY: $('#offY').value, trace: $('#trace').value }); if (sameSnap(d, snap())) return; clearTimeout(timer); applySnap(d); run(false); });
 $('#srcChange').addEventListener('click', () => { st.pending = { flow: 'replaceSrc' }; $('#fileImg').click(); });
 
@@ -718,7 +751,8 @@ const INFO = {
   canvas: { t: '도안 크기', b: '<p>완성할 도안 전체의 가로 칸수(대바늘은 코수)와 세로 단수입니다.</p><ul><li><b>세로 단수 0</b>: 그림 비율에 맞춰 자동으로 정해요.</li><li><b>숫자를 넣으면</b>: 그 크기로 고정해요. 그림은 아래 "그림 크기"만큼 들어가고, 남는 곳은 빈칸(대바늘은 바탕색 A)이 돼요.</li></ul><p>도안 크기는 그대로 두고 가장자리에 단이나 칸만 붙이고 자르려면 도구 막대의 "칸과 단"을 쓰세요.</p>', ex: [['그림에 맞춘 도안', PAT.heart], ['도안을 크게 고정', pad(PAT.heart, 3)]] },
   picW: { t: '그림 크기', b: '<p>도안 안에서 그림이 차지하는 가로 칸수(코수)입니다. 세로는 그림 비율대로 따라가요.</p><ul><li><b>자동</b>: 여백을 뺀 도안 너비에 꽉 차게 넣어요. 세로 단수를 정했으면 세로에도 들어가도록 줄여요.</li><li><b>숫자를 넣으면</b>: 그 크기로 만들어요. 도안보다 크면 넘치는 부분은 잘려요.</li></ul><p>테이블보 가운데에 작은 무늬를 넣을 때처럼, 도안은 크게 두고 그림만 작게 할 때 써요.</p>', ex: [['자동 (꽉 차게)', pad(PAT.heart, 1)], ['그림만 작게', pad(['.###.', '#####', '#####', '.###.', '..#..'], 3)]] },
   trace: { t: '시작 도안', b: '<p>이미지로 만든 도안을 어떻게 시작할지 고릅니다.</p><ul><li><b>자동 변환</b>: 그림을 읽어 칸을 자동으로 채워요. 틀린 칸만 고치면 돼요.</li><li><b>빈 도안</b>: 그림은 밑그림으로만 깔리고 칸은 모두 비어 있어요. 펜슬로 그림을 따라 직접 칠하세요. 대바늘은 그림에서 뽑은 색이 팔레트에 들어 있어요.</li></ul><p>둘 사이를 바꿔도 직접 칠하거나 지운 칸은 그대로 남아요. 밑그림은 도구 막대의 "원본 겹침"으로 켜고 끄고, "밑그림 진하기"로 진하기를 바꿔요. 저장하는 PNG와 Excel에는 밑그림이 들어가지 않아요.</p>' },
-  pos: { t: '그림 위치', b: '<p>화살표를 누를 때마다 그림이 1칸씩 움직입니다. "가운데로"를 누르면 가운데로 돌아와요. 도안 밖으로 나간 부분은 잘려요.</p><p>그림 크기나 위치를 바꾸면 그전에 고친 칸은 따로 보관되고, "설정 되돌리기"로 다시 돌아와요. 그래서 크기와 위치를 먼저 정하고 칸을 고치는 게 편해요.</p>', ex: [['가운데', pad(PAT.heart, 2)], ['왼쪽 위로 옮김', [...pad(PAT.heart, 2).slice(2).map(r => r.slice(2) + '..'), '.............', '.............']]] },
+  lock: { t: '도안 고정', b: '<p>켜면 지금 그려 둔 도안(칸)은 그대로 두고, 그림만 움직이거나 크기를 바꿀 수 있어요. 원본 겹침도 함께 켜져요.</p><ul><li><b>켰을 때</b>: 그림 크기와 위치를 바꿔도 칸은 바뀌지 않아요. 그림의 다른 부분에 맞춰 이어 그리거나, 그림을 다시 맞춰 볼 때 좋아요. 도안 크기와 변환 설정은 잠겨요.</li><li><b>껐을 때</b>: 그림 크기나 위치를 바꾸면 도안을 새로 만들고, 그전에 고친 칸은 따로 보관돼요. 끄는 순간에는 화면의 도안이 그대로 남아요.</li></ul><p>세로 단수가 자동(0)이면 켤 때 지금 단수로 정해져요.</p>' },
+  pos: { t: '그림 위치', b: '<p>화살표를 누를 때마다 그림이 1칸씩 움직입니다. "가운데로"를 누르면 가운데로 돌아와요. 도안 밖으로 나간 부분은 잘려요.</p><p>그림 크기나 위치를 바꾸면 그전에 고친 칸은 따로 보관되고, "설정 되돌리기"로 다시 돌아와요. 그려 둔 칸을 그대로 두고 그림만 옮기려면 "도안 고정"을 켜세요.</p>', ex: [['가운데', pad(PAT.heart, 2)], ['왼쪽 위로 옮김', [...pad(PAT.heart, 2).slice(2).map(r => r.slice(2) + '..'), '.............', '.............']]] },
   knitMode: { t: '뜨는 방식', b: '<p>도안을 읽는 방향이 달라집니다.</p><ul><li><b>평면뜨기</b>: 앞뒤로 왔다 갔다 뜰 때. 1단은 오른쪽에서 왼쪽, 2단은 왼쪽에서 오른쪽으로 번갈아 읽어요.</li><li><b>원통뜨기</b>: 둥글게 돌려 뜰 때(모자, 넥워머). 모든 단을 오른쪽에서 왼쪽으로 읽어요.</li></ul><p>왼쪽 단 번호 옆 화살표가 이 방향대로 바뀝니다.</p>' },
   penOnly: { t: '펜슬로만 칠하기', b: '<p>켜면 칠하기나 채우기가 선택되어 있어도 손가락으로 도안을 만지면 칠하지 않고, 화면 이동과 확대만 합니다. 칠하기와 채우기는 펜슬로만 됩니다.</p><ul><li>아이패드에서는 처음부터 켜져 있어요.</li><li>아이폰처럼 펜슬이 없는 기기에서는 꺼 두고, "칠하기"를 켜서 손가락으로 칠하세요.</li></ul><p>이 설정은 기기마다 따로 저장됩니다.</p>' },
   dir: { t: '1단 시작 방향', b: '<p>1단을 어느 쪽에서 시작해 뜨는지 정합니다. 2단부터는 단마다 방향이 바뀌어요.</p><ul><li><b>오른쪽 → 왼쪽</b>: 오른손잡이가 보통 뜨는 방향이에요.</li><li><b>왼쪽 → 오른쪽</b>: 왼손잡이이거나 반대쪽에서 시작할 때 고르세요.</li></ul><p>왼쪽 단 번호 옆 화살표가 이 방향대로 바뀝니다.</p>' },
@@ -946,11 +980,12 @@ async function openWork(w) {
   st.overlay = false; st.editing = false; st.tool = 'paint'; st.kmode = false; st.krow = (w.progress && w.progress.row) || 1;
   $('#ebody').classList.remove('kmode'); document.body.classList.remove('kmode'); $('#kbar').hidden = true; st.layer = 'color'; st.color = Math.min(1, (w.palette || []).length - 1); st.symSel = 3;
   st.stash = new Map(w.stash || []); st.setHist = w.setHist || []; st.key = null; st.src = null; st.srcCanvas = null;
+  st.lockGrid = w.lock && w.lock.grid ? TStore.unb64(w.lock.grid) : null;
   if (!w.palette) w.palette = [];
   if (w.source === 'image') {
     const blob = await store.blobGet(w.id);
     if (!blob) { toast('원본 이미지가 없어 칸 데이터로 엽니다.'); w.source = 'chart'; w.base = { cols: w.cols, rows: w.rows, grid: new Uint8Array(w.cols * w.rows) }; }
-    else { const r = await imageFromBlob(blob); st.src = r.img; st.srcCanvas = r.cv; applySnap(w.settings); st.overlay = isTrace(); }
+    else { const r = await imageFromBlob(blob); st.src = r.img; st.srcCanvas = r.cv; applySnap(w.settings); st.overlay = isTrace() || !!w.lock; }
   }
   show('editor'); setupEditorUI();
   run(true, true);

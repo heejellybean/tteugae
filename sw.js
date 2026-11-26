@@ -1,5 +1,5 @@
 // 오프라인 실행: 앱 파일을 저장해 두고, 인터넷이 되면 뒤에서 새 버전으로 갱신
-const CACHE = 'tteugae-v7';
+const CACHE = 'tteugae-v8';
 const FILES = ['./', './index.html', './app.js', './core.js', './knit.js', './importer.js', './xlsx.js', './store.js', './sync.js', './firebase-config.js',
   './firebase-app-compat.js', './firebase-auth-compat.js', './firebase-firestore-compat.js', './manifest.webmanifest', './sample.png', './icon-180.png', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
