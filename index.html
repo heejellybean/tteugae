@@ -251,6 +251,10 @@ details .grp,details .chk,details .chkrow{margin-top:10px}
           <h4>이미지 변환</h4>
           <div class="two"><button class="btn sm" id="sUndo" disabled>설정 되돌리기</button><button class="btn sm" id="sReset">세부 조정 기본값</button></div>
           <p class="note" style="margin-top:-6px">설정을 되돌리면 그 설정일 때 고친 칸도 함께 돌아옵니다.</p>
+          <div class="grp"><span class="lab"><span>시작 도안 <button class="info" data-info="trace" aria-label="설명 보기">?</button></span></span>
+            <div class="seg" id="tMode"><button data-t="0" aria-pressed="true">자동 변환</button><button data-t="1" aria-pressed="false">빈 도안</button></div><input id="trace" type="hidden" value="0">
+            <div class="grp" id="gTraceOp" hidden><span class="lab"><span>밑그림 진하기</span><output id="traceOpOut"></output></span><input id="traceOp" type="range" min="15" max="90" value="55" aria-label="밑그림 진하기">
+              <p class="note">그림을 따라 칠하세요. 밑그림은 도구 막대의 "원본 겹침"으로 켜고 끕니다.</p></div></div>
           <div class="grp"><span class="lab"><span>도안 크기 <button class="info" data-info="canvas" aria-label="설명 보기">?</button></span><output id="szOut"></output></span>
             <span class="lab"><span id="nLab">가로 칸수</span><output id="Nout"></output></span>
             <div class="step"><button class="btn" id="Nm" aria-label="1 줄이기">−</button><input id="N" type="number" min="10" max="250" value="60" inputmode="numeric"><button class="btn" id="Np" aria-label="1 늘리기">+</button></div>
@@ -262,7 +266,7 @@ details .grp,details .chk,details .chkrow{margin-top:10px}
           <div class="grp"><span class="lab"><span>그림 위치 <button class="info" data-info="pos" aria-label="설명 보기">?</button></span><output id="posOut"></output></span>
             <div class="posb"><button class="btn" id="offL" aria-label="왼쪽으로 1칸">←</button><button class="btn" id="offU" aria-label="위로 1칸">↑</button><button class="btn" id="offD" aria-label="아래로 1칸">↓</button><button class="btn" id="offR" aria-label="오른쪽으로 1칸">→</button><button class="btn" id="offC">가운데로</button></div>
             <input id="offX" type="hidden" value="0"><input id="offY" type="hidden" value="0"></div>
-          <div data-k="filet" class="sec">
+          <div data-k="filet" class="sec" id="convFilet">
             <div class="grp"><span class="lab"><span>표현 방식 <button class="info" data-info="fmode" aria-label="설명 보기">?</button></span></span><div class="seg" id="fMode"><button data-m="line" aria-pressed="true">윤곽선</button><button data-m="fill" aria-pressed="false">면 채움</button></div>
               <p class="note">선으로 그린 그림은 윤곽선, 사진이나 실루엣은 면 채움이 잘 맞습니다.</p></div>
             <div class="grp"><span class="lab"><span>선으로 볼 어두운 정도 <button class="info" data-info="dark" aria-label="설명 보기">?</button></span><output id="darkOut"></output></span><input id="dark" type="range" min="40" max="235" value="150"></div>
@@ -274,7 +278,7 @@ details .grp,details .chk,details .chkrow{margin-top:10px}
             <div class="grp"><span class="lab">색 수 <output id="kOut"></output></span><input id="kc" type="range" min="2" max="8" value="4"></div>
             <p class="note">2색으로 하면 더블니팅 도안으로 바로 쓸 수 있습니다.</p>
           </div>
-          <details>
+          <details id="convDetails">
             <summary>세부 조정</summary>
             <div data-k="filet">
               <div class="chkrow"><label class="chk"><input id="contrast" type="checkbox" checked> 연한 색 선도 찾기</label><button class="info" data-info="contrast" aria-label="설명 보기">?</button></div>
