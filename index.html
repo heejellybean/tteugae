@@ -109,9 +109,10 @@ input[type=number],input[type=text],input[type=email],input[type=password],selec
 .sw[aria-pressed=true]{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--acc)}
 .sw.add{background:#fff;border:1px dashed #b9b3b6;align-items:center;justify-content:center;font-size:22px;color:#8a8f95;font-weight:400}
 .vsep{flex:none;width:1px;height:34px;background:var(--line);margin:0 2px}
-.sy{flex:none;width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
-.sy canvas{width:28px;height:28px}
-.sy.wide{width:56px}
+.sy{flex:none;width:64px;min-height:66px;border-radius:12px;border:1px solid var(--line);background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;padding:6px 2px 5px;cursor:pointer;color:var(--ink)}
+.sy img{flex:none}
+.sy small{font-size:10px;line-height:1.2;text-align:center;color:#4a525a;letter-spacing:-.02em;word-break:keep-all}
+.sy[aria-pressed=true] small{color:var(--acc);font-weight:600}
 .legend{display:grid;gap:6px}.lg{display:flex;align-items:center;gap:10px;font-size:14px}.lg i{flex:none;width:22px;height:22px;border-radius:6px;border:1px solid rgba(0,0,0,.15)}.lg img{flex:none;height:22px}.lg span{flex:1}.lg b{font-weight:500;color:var(--mute);font-variant-numeric:tabular-nums}
 .sy[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc);background:#fff8fa}
 .dock{display:none}

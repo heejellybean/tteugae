@@ -4,6 +4,8 @@ const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAl
 const store = TStore.makeStore();
 const LET = FiletXlsx.LET;
 const SYM = ['', '겉뜨기', '안뜨기', '바늘비우기', '오른코 겹쳐 2코 모아뜨기', '왼코 겹쳐 2코 모아뜨기', '중심 3코 모아뜨기', '오른코 교차 1×1', '왼코 교차 1×1', '오른코 교차 2×2', '왼코 교차 2×2', '오른코 교차 3×3', '왼코 교차 3×3'];
+// 기호 버튼 아래에 붙는 이름 (두 줄)
+const SYM_LABEL = ['지우기', '겉뜨기', '안뜨기', '바늘비우기', '오른코 겹쳐|2코 모아', '왼코 겹쳐|2코 모아', '중심|3코 모아', '오른코|교차 1×1', '왼코|교차 1×1', '오른코|교차 2×2', '왼코|교차 2×2', '오른코|교차 3×3', '왼코|교차 3×3'];
 const SYM_SHORT = ['지우기', '겉뜨기', '안뜨기', '바늘비우기', '오른코 2코 모아', '왼코 2코 모아', '중심 3코 모아', '오른코 교차 1×1 (2코)', '왼코 교차 1×1 (2코)', '오른코 교차 2×2 (4코)', '왼코 교차 2×2 (4코)', '오른코 교차 3×3 (6코)', '왼코 교차 3×3 (6코)'];
 const SYM_W = [1, 1, 1, 1, 1, 1, 1, 2, 2, 4, 4, 6, 6]; // 기호가 차지하는 코 수
 const CONT = 255; // 여러 칸 기호의 이어지는 칸
@@ -587,7 +589,7 @@ for (const el of [$('#rail'), $('#bar')]) el.addEventListener('click', e => { co
 function pickerHtml() {
   const pal = st.work.palette;
   const sw = pal.map((p, i) => `<button class="sw" data-c="${i}" aria-pressed="${st.layer === 'color' && st.color === i}" style="background:${escH(p.hex)};color:${lumHex(p.hex) < 120 ? '#fff' : '#1d2125'}" aria-label="${LET(i)} ${escH(p.name)}">${LET(i)}</button>`).join('');
-  const sy = SYM.map((_, i) => `<button class="sy${SYM_W[i] > 1 ? ' wide' : ''}" data-s="${i}" aria-pressed="${st.layer === 'sym' && st.symSel === i}" aria-label="${SYM_SHORT[i]}" title="${SYM_SHORT[i]}"><img src="${SYM_ICONS[i]}" width="${SYM_W[i] > 1 ? 40 : 28}" height="28" alt=""></button>`).join('');
+  const sy = SYM.map((_, i) => `<button class="sy${SYM_W[i] > 1 ? ' wide' : ''}" data-s="${i}" aria-pressed="${st.layer === 'sym' && st.symSel === i}" aria-label="${SYM_SHORT[i]}" title="${SYM_SHORT[i]}"><img src="${SYM_ICONS[i]}" width="${SYM_W[i] > 1 ? 40 : 28}" height="28" alt=""><small>${SYM_LABEL[i].split('|').join('<br>')}</small></button>`).join('');
   return { sw, sy };
 }
 function renderPickers() {
